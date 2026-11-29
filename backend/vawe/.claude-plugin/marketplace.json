@@ -1,0 +1,54 @@
+{
+  "name": "vawe-skills",
+  "description": "Skills for vawe, the open-source HTML to video framework for coding agents.",
+  "owner": {
+    "name": "Vandit Singh",
+    "url": "https://vawe.dev"
+  },
+  "plugins": [
+    {
+      "name": "vawe",
+      "source": "./skills",
+      "description": "Six skills that take a coding agent from a film request to a rendered mp4 with vawe: start, brief, page, transitions, critique, reference. They run inside a vawe checkout.",
+      "author": {
+        "name": "Vandit Singh"
+      },
+      "homepage": "https://vawe.dev",
+      "repository": "https://github.com/vawe-hq/vawe",
+      "license": "Apache-2.0",
+      "keywords": [
+        "video",
+        "motion-graphics",
+        "html-to-video",
+        "agent"
+      ],
+      "strict": false,
+      "skills": [
+        "./html-to-video",
+        "./vawe-brief",
+        "./vawe-page",
+        "./vawe-transitions",
+        "./vawe-critique",
+        "./vawe-reference"
+      ]
+    },
+    {
+      "name": "vawe-agent",
+      "source": "./",
+      "description": "The vawe agent and its checked tools: an MCP server for each step of a film, a hook that blocks hand-made film writes and raw ffmpeg or Chrome, a /vawe command and the vawe skills. Needs a vawe checkout or package with Node 22 and ffmpeg.",
+      "author": {
+        "name": "Vandit Singh"
+      },
+      "homepage": "https://vawe.dev",
+      "repository": "https://github.com/vawe-hq/vawe",
+      "license": "Apache-2.0",
+      "keywords": [
+        "video",
+        "motion-graphics",
+        "html-to-video",
+        "agent",
+        "mcp"
+      ]
+    }
+  ]
+}

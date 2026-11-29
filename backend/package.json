@@ -1,0 +1,19 @@
+{
+  "name": "vawe-pdf-narration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generate narrated Vawe videos from PDF documents",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/video-content.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "openai": "^7.65.0",
+    "pdf-parse": "^2.4.5"
+  }
+}

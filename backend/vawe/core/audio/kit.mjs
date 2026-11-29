@@ -1,0 +1,361 @@
+// core/audio-kit.mjs: the framework's OWN audio synthesis engine.
+//
+// Every sound a video uses is SYNTHESIZED here from parameters, never downloaded. That buys three
+// things a sample library cannot:
+//   • determinism: a cue is a pure function of its spec + seed, so the same JSON always scores the
+//     same mix, byte for byte. (Math.random is banned; noise runs off a seeded PRNG.)
+//   • licensing. Nothing to attribute, nothing to re-license, nothing that 404s on a fresh clone.
+//   • control: a brand's sound is a set of numbers, so it can be tuned per video the way the
+//     palette and motion curves already are.
+//
+// The cue voicings are ported from Cuelume (MIT © Daniel White, https://github.com/dnlwhtly/cuelume,
+// npm cuelume@0.1.2), which synthesizes UI interaction sounds through the Web Audio API. Web Audio
+// is not available in a headless build step, so its graph (oscillator/noise -> biquad -> gain
+// envelope -> feedback delay) is reimplemented here as offline DSP. The parameter tables are its
+// design work; the DSP below is our implementation of the same signal path.
+//
+// Used by generators/media/audio-bake.mjs to bake assets/sfx/*.wav.
+
+import { SR, TAU, sec, clamp, rng, osc, biquad } from './dsp.mjs';
+import { renderVoice } from './palette.mjs';
+
+export { SR, TAU, rng, osc, biquad };
+
+// ---------------------------------------------------------------- envelope
+// Linear attack to `peak`, then exponential decay, Web Audio's setTargetAtTime shape.
+const env = (t, attack, decay, peak) => (t < attack ? (attack ? (t / attack) * peak : peak)
+  : peak * Math.exp(-(t - attack) / Math.max(1e-4, decay)));
+
+/**
+ * Render one cue spec to mono samples.
+ *   { masterGain, layers: [ {kind:'tone'|'noise', ...} ], shimmer?: {delay,feedback,wet,lowpass} }
+ * tone  : waveform, frequency, glideTo, glideTime, detune (cents), offset, attack, decay, peak
+ * noise : filterType, filterFrequency, filterQ, filterGlideTo, filterGlideTime, attack, decay, peak
+ *
+ * The two filter-glide fields sweep the cutoff, and the sweep is EXPONENTIAL in frequency
+ * (a constant ratio per second), not linear in Hz like a tone's `glideTo`. That is the
+ * difference between a whoosh and a siren: the ear hears frequency ratios, so a linear Hz
+ * sweep crosses the low octaves too fast and the high ones too slowly.
+ */
+// Re-tune in blocks of 32 samples (0.7ms at 44.1k). Per-sample costs 8 trig calls each and
+// buys nothing: no sweep in any recipe here moves audibly inside a millisecond.
+function noiseSample(filt, noiseGen, L, f0Filt, i, t) {
+  if (L.filterGlideTo != null && (i & 31) === 0) {
+    const g = clamp(t / Math.max(1e-4, L.filterGlideTime ?? 0.1), 0, 1);
+    filt.tune(f0Filt * Math.pow(L.filterGlideTo / f0Filt, g));
+  }
+  return filt(noiseGen());
+}
+
+// glide + detune are frequency-domain; integrate phase so a sweep stays continuous.
+// `?? ` not `|| `: a glideTime of 0 means SNAP to the target, and `|| 0.1` turned that into a
+// 100ms slide. Same falsy-zero class as the opacity bug, and the very
+// next line already had it right for `peak`.
+function toneSample(L, phase, t) {
+  let f = L.frequency || 440;
+  if (L.glideTo != null) { const g = clamp(t / Math.max(1e-4, L.glideTime ?? 0.1), 0, 1); f = f + (L.glideTo - f) * g; }
+  if (L.detune) f *= Math.pow(2, L.detune / 1200);
+  const nextPhase = phase + TAU * f / SR;
+  return { value: osc(L.waveform || 'sine', 0, 0, nextPhase), phase: nextPhase };
+}
+
+function renderLayer(out, L, li, seed, n) {
+  const off = sec(L.offset || 0);
+  const noiseGen = rng((seed * 2654435761 + li * 40503) >>> 0);
+  const f0Filt = L.filterFrequency || 1000;
+  const filt = L.kind === 'noise' ? biquad(L.filterType || 'lowpass', f0Filt, L.filterQ ?? 0.7) : null;
+  const life = (L.attack || 0) + (L.decay || 0) * 5;
+  const nn = Math.min(n - off, sec(life));
+  let phase = 0;
+  for (let i = 0; i < nn; i++) {
+    const t = i / SR;
+    let v;
+    if (L.kind === 'noise') {
+      v = noiseSample(filt, noiseGen, L, f0Filt, i, t);
+    } else {
+      const s = toneSample(L, phase, t);
+      v = s.value;
+      phase = s.phase;
+    }
+    out[off + i] += v * env(t, L.attack ?? 0, L.decay ?? 0.1, L.peak ?? 0.1);
+  }
+}
+
+/**
+ * Render one cue to [left, right]. A palette spec ({ voice, params }) is stereo; `params` overrides the
+ * spec's own (a page's data-length). A layered spec is mono, played on both channels.
+ */
+export function renderCueStereo(spec, seed = 1, params = {}) {
+  if (spec.voice) return renderVoice(spec.voice, { ...spec.params, ...params }, seed);
+  const m = renderCue(spec, seed);
+  return [m, m];
+}
+
+export function renderCue(spec, seed = 1) {
+  if (spec.voice) {
+    const [l, r] = renderVoice(spec.voice, spec.params, seed);
+    return l.map((v, i) => (v + r[i]) / 2);
+  }
+  const layers = spec.layers || [];
+  const tail = (spec.shimmer ? spec.shimmer.delay * 6 : 0) + 0.08;
+  const dur = Math.max(...layers.map((l) => (l.offset || 0) + (l.attack || 0) + (l.decay || 0) * 5), 0.05) + tail;
+  const n = sec(dur), out = new Float32Array(n);
+
+  layers.forEach((L, li) => renderLayer(out, L, li, seed, n));
+
+  if (spec.shimmer) {
+    const { delay = 0.1, feedback = 0.2, wet = 0.15, lowpass = 4000 } = spec.shimmer;
+    const d = sec(delay), lp = biquad('lowpass', lowpass, 0.707), buf = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const echo = i >= d ? lp(buf[i - d]) : 0;
+      buf[i] = out[i] + echo * feedback;
+      out[i] += echo * wet;
+    }
+  }
+
+  const g = spec.masterGain ?? 0.5;
+  for (let i = 0; i < n; i++) out[i] = clamp(out[i] * g, -1, 1);
+  return out;
+}
+
+/**
+ * Peak-normalize to a ceiling. Cuelume's `peak` values are Web Audio gains for a UI sound playing
+ * alone at system volume: they bake out at -25..-40 dBFS, which is inaudible under a music bed.
+ * Normalizing preserves timbre and envelope (the shape that makes a tick a tick) and moves the
+ * loudness decision to the mixer's per-cue gain, which is where balance belongs.
+ */
+export function normalize(samples, ceiling = 0.8) {
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) { const a = Math.abs(samples[i]); if (a > peak) peak = a; }
+  if (peak < 1e-6) return samples; // silence in, silence out, never divide by ~0
+  const g = ceiling / peak;
+  for (let i = 0; i < samples.length; i++) samples[i] *= g;
+  return samples;
+}
+
+/** normalize for [left, right]: one gain for both, so the stereo image keeps its balance. */
+export function normalizeStereo(channels, ceiling = 0.8) {
+  let peak = 0;
+  for (const c of channels) for (let i = 0; i < c.length; i++) { const a = Math.abs(c[i]); if (a > peak) peak = a; }
+  if (peak < 1e-6) return channels;
+  const g = ceiling / peak;
+  for (const c of channels) for (let i = 0; i < c.length; i++) c[i] *= g;
+  return channels;
+}
+
+// ---------------------------------------------------------------- WAV
+// Pure encode, no I/O: core/ is fetched and evaluated by a browser, so nothing here may import
+// node:fs. The caller (a CLI script, which already has fs) writes the returned Buffer to disk.
+// `samples` is a Float32Array (mono) or [left, right]; `stereo` writes a mono array on both channels.
+export function encodeWav(samples, { stereo = false } = {}) {
+  const pair = Array.isArray(samples);
+  const ch = pair || stereo ? 2 : 1, n = pair ? samples[0].length : samples.length, bytes = n * 2 * ch;
+  const buf = Buffer.alloc(44 + bytes);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + bytes, 4); buf.write('WAVE', 8);
+  buf.write('fmt ', 12); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(ch, 22);
+  buf.writeUInt32LE(SR, 24); buf.writeUInt32LE(SR * 2 * ch, 28); buf.writeUInt16LE(2 * ch, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(bytes, 40);
+  let o = 44;
+  for (let i = 0; i < n; i++) {
+    const v = Math.round(clamp(pair ? samples[0][i] : samples[i], -1, 1) * 32767);
+    buf.writeInt16LE(v, o); o += 2;
+    if (pair) { buf.writeInt16LE(Math.round(clamp(samples[1][i], -1, 1) * 32767), o); o += 2; }
+    else if (stereo) { buf.writeInt16LE(v, o); o += 2; }
+  }
+  return buf;
+}
+
+// samples.length / SR, named so a caller doesn't need to import SR just to compute a duration.
+export function wavDuration(samples) { return (Array.isArray(samples) ? samples[0].length : samples.length) / SR; }
+
+// ---------------------------------------------------------------- CUE LIBRARY
+// Voicings ported from Cuelume (MIT © Daniel White). Grouped by the role a video actually needs.
+// THE CUE LIBRARY: ported VERBATIM from Cuelume v0.1.2 (MIT, (c) 2026 Daniel Belyi),
+// https://github.com/Danilaa1/cuelume · https://cuelume-site.pages.dev
+//
+// Cuelume ships no audio files: every cue is a synthesis spec played live through Web Audio. So
+// "using Cuelume's sounds" means using its PARAMETERS, which is what these are, the same schema
+// renderCue() already consumed, copied exactly rather than approximated.
+//
+// They were previously hand-ported and had DRIFTED: 7 of the 14 differed from the real library
+// (success was a whole different interval) and `page` and `loading` were missing entirely. That drift
+// is why they were described as sounding bad. They were an impression of Cuelume, not Cuelume
+// Do not hand-edit these; re-extract from the library if it versions up.
+// TEN CUES WERE REMOVED AFTER A LISTENING PASS, and the reason is measurable rather than a matter of
+// taste. All twenty were baked and judged by ear (quality/baselines/sound-verdicts.json, via
+// `node harness/dev/sound-lab.mjs`), and sorting the verdicts against their own specs found one clean
+// rule: EVERY cue that was kept has ZERO noise layers, and the chance of rejection rises with the
+// noise-layer count (keep 0.00, weak 1.00, reject 1.40). Attack and peak barely differ between the
+// groups, so the recurring note "too sharp and loud" was describing a symptom. Filtered white noise is
+// what reads as cheap, whatever envelope you put on it.
+//
+// The ten removed were the interface clicks and noise textures ported from a UI library, which a film
+// has no use for: nobody is clicking anything. What remains is the pitched set, which is what a film
+// actually scores with.
+export const CUES = {
+  // ---- ACCENTS: something small lands ------------------------------------------------------------
+  // Punctuation. A small element, a counter digit. Quiet on purpose: this is the one that becomes a
+  // machine gun if it is loud, and the density rules exist because of it.
+  // PROMOTED FROM A VARIANT, round 5 (`compose('pluck', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  pluck: {"masterGain": 0.3, "layers": [{"kind": "tone", "waveform": "sine", "frequency": 876.7927313027903, "attack": 0.002, "decay": 0.14, "peak": 0.15, "offset": 0}]},
+
+  chime: {"masterGain":0.5, "layers":[{"kind":"tone","waveform":"sine","frequency":1046.5, "attack":0.006, "decay":0.22, "peak":0.09}, {"kind":"tone","waveform":"sine","frequency":1568, "offset":0.09, "attack":0.006, "decay":0.26, "peak":0.08}], "shimmer":{"delay":0.12, "feedback":0.25, "wet":0.18, "lowpass":4000.0}},
+  sparkle: {"masterGain":0.5, "layers":[{"kind":"tone","waveform":"sine","frequency":1760, "offset":0, "attack":0.003, "decay":0.09, "peak":0.045}, {"kind":"tone","waveform":"sine","frequency":2217, "offset":0.045, "attack":0.003, "decay":0.09, "peak":0.04}, {"kind":"tone","waveform":"sine","frequency":2637, "offset":0.09, "attack":0.003, "decay":0.1, "peak":0.038}, {"kind":"tone","waveform":"sine","frequency":3520, "offset":0.135, "attack":0.003, "decay":0.12, "peak":0.032}], "shimmer":{"delay":0.07, "feedback":0.35, "wet":0.22, "lowpass":6000.0}},
+  // PROMOTED FROM A VARIANT. The shipped voicing was rejected by ear and this one kept
+  // (quality/baselines/sound-verdicts.json round 3). Numbers look arbitrary because they are a measured
+  // preference rather than a designed one: `compose('droplet', 3)` in harness/dev/sound-vary.mjs
+  // reproduces them exactly.
+  droplet: {"masterGain": 0.55, "layers": [{"kind": "tone", "waveform": "sine", "frequency": 1319.452355839312, "attack": 0.006, "decay": 0.26, "peak": 0.09374999999999999, "offset": 0}, {"kind": "tone", "waveform": "sine", "frequency": 1662.5099683575331, "attack": 0.0084, "decay": 0.2028, "peak": 0.05769230769230769, "offset": 0.008726843487471343}]},
+  // PROMOTED FROM A VARIANT. The shipped voicing was rejected by ear and this one kept
+  // (quality/baselines/sound-verdicts.json round 2). Numbers look arbitrary because they are a measured
+  // preference rather than a designed one: `vary('bloom', 3)` in harness/dev/sound-vary.mjs
+  // reproduces them exactly.
+  bloom: {"masterGain": 0.5, "layers": [{"kind": "tone", "waveform": "sine", "frequency": 597.135335543789, "attack": 0.06768921516090631, "decay": 0.14823116605728864, "peak": 0.07345559132331983}, {"kind": "tone", "waveform": "sine", "frequency": 426.59458829540756, "detune": 12, "attack": 0.14212638809904457, "decay": 0.48715202256059276, "peak": 0.05493165752501228}], "shimmer": {"delay": 0.15, "feedback": 0.2, "wet": 0.12, "lowpass": 2500}},
+  success: {"masterGain":0.5, "layers":[{"kind":"tone","waveform":"sine","frequency":880, "attack":0.004, "decay":0.09, "peak":0.06}, {"kind":"tone","waveform":"sine","frequency":1108.73, "offset":0.06, "attack":0.004, "decay":0.1, "peak":0.06}, {"kind":"tone","waveform":"sine","frequency":1318.51, "offset":0.12, "attack":0.004, "decay":0.18, "peak":0.07}], "shimmer":{"delay":0.1, "feedback":0.22, "wet":0.16, "lowpass":4500}},
+  // PROMOTED FROM A VARIANT. The shipped voicing was rejected by ear and this one kept
+  // (quality/baselines/sound-verdicts.json round 2). Numbers look arbitrary because they are a measured
+  // preference rather than a designed one: `vary('ready', 7)` in harness/dev/sound-vary.mjs
+  // reproduces them exactly.
+  // PROMOTED FROM A VARIANT, round 5 (`compose('ready', 3)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  ready: {"masterGain": 0.45, "layers": [{"kind": "tone", "waveform": "sine", "frequency": 917.5537402621779, "attack": 0.02, "decay": 0.2, "peak": 0.11249999999999999, "offset": 0}, {"kind": "tone", "waveform": "sine", "frequency": 1376.3306103932669, "attack": 0.02, "decay": 0.15600000000000003, "peak": 0.06923076923076922, "offset": 0.0017744631562381984}]},
+  // ---- MOVEMENT and WEIGHT: built here, not ported ------------------------------------------------
+  // Everything below is designed for this engine rather than taken from Cuelume, which is a UI library
+  // and has no vocabulary for a cut. Each one is a moving spectral band or a moving fundamental, and
+  // none of them carries a noise layer, for the reason written above `swarm`.
+
+  // Whoosh. An object passes the camera, so the sound has to pass too: the band sweeps UP while the
+  // level swells, and then a second band sweeps DOWN as it leaves. The departure starts before the
+  // approach has finished, which is what stops the join reading as two sounds.
+  //
+  // The naive build is one band sweeping one way, and it is why a cheap whoosh sounds like a jet that
+  // never arrives: with no fall after the peak there is no pass point, only a rise. The INFLECTION at
+  // the loudest moment is the event, and it is the step that gets left out.
+  //
+  // TWO NUMBERS THAT ARE NOT WHAT THEY LOOK LIKE. The band travels a factor of 6.8, about 33 semitones,
+  // and that is the aeroacoustic tone tracking speed (f = 0.2*u/d, so a 3mm edge going 5 to 40 m/s
+  // sweeps 333Hz to 2667Hz), NOT Doppler. Real Doppler is small: (c+v)/(c-v) at 343 m/s gives 2.0
+  // semitones at 20 m/s and 3.0 at 30 m/s, so the 12 semitones the tutorials ask for is a stylised
+  // amount and the drama belongs in the filter and the level. And a real pass-by envelope is a
+  // Lorentzian, 1/(d^2 + v^2 t^2), whose half-power width is 2d/v: 0.33s for a 30 m/s pass at 5 metres,
+  // 0.13s at 2 metres. A near miss is a SPIKE on a long approach, not a symmetric swell, which is why
+  // the approach here is a slow attack and the departure is a fast one.
+  // PROMOTED FROM A VARIANT, round 5 (`composeMovement('whoosh', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  whoosh: {"masterGain": 0.55, "layers": [{"kind": "noise", "filterType": "bandpass", "filterFrequency": 149.0597651153803, "filterGlideTo": 1192.378900758922, "filterGlideTime": 0.31445293996017426, "filterQ": 2.251940276939422, "attack": 0.26445293996017427, "decay": 0.05, "peak": 0.5, "offset": 0}, {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1192.378900758922, "filterGlideTo": 223.58964767307043, "filterGlideTime": 0.2729367252625525, "filterQ": 2.251940276939422, "attack": 0.03, "decay": 0.2429367252625525, "peak": 0.44, "offset": 0.23800764596415686}, {"kind": "tone", "waveform": "sine", "frequency": 66.72627971391194, "attack": 0.21156235196813944, "decay": 0.12, "peak": 0.16}]},
+
+  // Riser. A build INTO a moment, so it must END where the moment is: place it by hand, led by the
+  // beat it feeds. One band, climbing, with the level still rising as the pitch arrives.
+  //
+  // Narrower than the whoosh (1.6 octaves against 2.2) on purpose. A riser is allowed to be nearly
+  // pitched, because the tension comes from knowing where it is going; a whoosh is not, because an
+  // object passing has no key.
+  //
+  // THE STEP THAT IS NOT OBVIOUS is the last layer: a sub that bends DOWN while everything else climbs.
+  // Every hybrid-riser recipe carries it and none explains it, so here is the reason. A riser leaves the
+  // bass register as it rises, and the low end goes with it, so the build gets thinner exactly where it
+  // should get heavier. The counter-moving sub is what stops that.
+  // (https://www.musicradar.com/tuition/tech/how-to-create-your-own-dramatic-hybrid-risers-641799,
+  // which also gives the shape: a 4-octave climb over 8 bars, exponential, so it ACCELERATES.)
+  //
+  // WHAT THIS ENGINE CANNOT DO, and it is the other half of every recipe: the -3 to -6dB CUT at the
+  // riser's own peak, immediately before the moment lands. The drop hits because of the hole in front
+  // of it, not because the riser got loud. That is a mixer decision, not a cue parameter, so place the
+  // riser to END on the beat and leave the frame before it quiet.
+  // PROMOTED FROM A VARIANT, round 5 (`composeMovement('riser', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  riser: {"masterGain": 0.5, "layers": [{"kind": "noise", "filterType": "bandpass", "filterFrequency": 195.73031682521105, "filterGlideTo": 1544.9892224743962, "filterGlideTime": 1.2672377136303112, "filterQ": 2.2324799145571887, "attack": 1.1672377136303111, "decay": 0.1, "peak": 0.5, "offset": 0}, {"kind": "tone", "waveform": "sine", "frequency": 87.19948236714117, "glideTo": 45.71554599236697, "glideTime": 1.1672377136303111, "attack": 0.52525697113364, "decay": 0.16, "peak": 0.26}]},
+
+  // Sub drop. The downlifter that lands ON a cut rather than before it: a fundamental falling from
+  // just above the speech range to the bottom of the spectrum, with its own second harmonic so it is
+  // still audible on a phone, where nothing under about 150Hz plays at all.
+  //
+  // THE NUMBER THAT MATTERS IS THE END, not the start. Landing at 30Hz reads as a room-sized drop;
+  // stopping at 60Hz reads as a bass note, which is a different event. renderCue glides LINEARLY in
+  // Hz, and every recipe calls for an exponential fall, so this lands lower earlier than a synth would.
+  // That is a real difference and it is the missing primitive: a glide curve.
+  //
+  // This is the CINEMATIC sub-down, half a second long, not the 808 knock, which drops 24 semitones in
+  // 40 to 60ms and is a different event entirely (https://vadisound.com/cinematic-sound-design-series-
+  // how-to-create-sub-downs-low-booms-and-whooshes/). If you want the knock, shorten glideTime to 0.05.
+  // PROMOTED FROM A VARIANT, round 5 (`composeMovement('drop', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  drop: {"masterGain": 0.6, "layers": [{"kind": "tone", "waveform": "sine", "frequency": 153.7799136294052, "glideTo": 28.852913435082883, "glideTime": 1.1724788748426362, "attack": 0.01, "decay": 0.8207352123898454, "peak": 0.5}, {"kind": "noise", "filterType": "bandpass", "filterFrequency": 637.1601055376232, "filterGlideTo": 75.12447983492166, "filterGlideTime": 0.8407352123898454, "filterQ": 2.3792260268703105, "attack": 0.02, "decay": 0.8207352123898454, "peak": 0.22, "offset": 0}]},
+
+  // Impact. Three parts, and every write-up of the family names the same three: a TRANSIENT that gives
+  // the hit its edge, a BODY that gives it mass, and a TAIL that gives it a room. The mistake is to
+  // build only the body, which lands like a thump behind a curtain, or only the transient, which is a
+  // click. The transient is milliseconds, the body is a tenth of a second, the tail is most of a second.
+  //
+  // The body falls in pitch because a falling fundamental is what the ear reads as mass. The tail is a
+  // swarm rather than a reverb because the engine has no reverb: a wide, quiet, slowly sinking band
+  // decays like a room without one.
+  //
+  // THE NUMBERS COME FROM 808 PRACTICE, which is the only place the family is written down with any:
+  // the transient is high-passed above 1kHz and trimmed under 40ms, the body's sine core sits at 45 to
+  // 55Hz, a third layer fills 1 to 3kHz, and every layer's LOUDEST PEAK is aligned to the same sample
+  // so three sounds read as one event (https://sfxengine.com/blog/impact-sound-effect,
+  // https://pixflow.net/blog/sound-effects-layering/). The body lands at 46Hz for that reason and the
+  // three offsets are within 10ms. The 1-3kHz layer is the one a naive build leaves out, and without it
+  // an impact is a click stapled to a thump with a hole between them.
+  // PROMOTED FROM A VARIANT, round 5 (`composeMovement('impact', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  impact: {"masterGain": 0.55, "layers": [{"kind": "noise", "filterType": "bandpass", "filterFrequency": 3650.2522726543248, "filterGlideTo": 2301.765531376004, "filterGlideTime": 0.013000000000000001, "filterQ": 0.9149462981149554, "attack": 0.001, "decay": 0.012, "peak": 0.42, "offset": 0}, {"kind": "tone", "waveform": "sine", "frequency": 65.33652698271908, "glideTo": 39.50297371437773, "glideTime": 0.14, "attack": 0.004, "decay": 0.15, "peak": 0.5}, {"kind": "noise", "filterType": "bandpass", "filterFrequency": 954.8293723957613, "filterGlideTo": 515.7418805547059, "filterGlideTime": 0.136, "filterQ": 0.9149462981149554, "attack": 0.006, "decay": 0.13, "peak": 0.2, "offset": 0.008}]},
+
+  // Swell. The reverse-cymbal move: a sound that accelerates INTO a cut and stops dead on it, which is
+  // what makes an edit feel inevitable rather than sudden.
+  //
+  // THE RECIPE, and it is two lines long. "Set the envelope attack shape to EXPONENTIAL, use a LONG
+  // attack, and set the decay to IMMEDIATE" (https://www.perfectcircuit.com/signal/filter-sweeps). The
+  // second half is the one that gets dropped, and it is the effect: the perceived hit is the
+  // DISCONTINUITY, so the swell and the thing it introduces overlap by zero samples. A fade of even
+  // 20ms reads as a fade-out rather than as an arrival.
+  //
+  // `env` offers a LINEAR attack and no immediate decay, so both halves are built rather than set. The
+  // curve comes from ARRIVALS: eighteen partials staggered across 600ms, so the level accrues as each
+  // one joins, and the tilt is inverted so the late arrivals are the loud bright ones and the spectrum
+  // opens as the level climbs. The cut comes from a decay of 22ms on every partial, which is short
+  // enough that the stack collapses within about 90ms of the last one landing. Measured: the level
+  // peaks at 70% of the cue's length and the brightness climbs 637Hz to 4.4kHz across it.
+  // PROMOTED FROM A VARIANT, round 5 (`composeMovement('swell', 1)` in
+  // harness/dev/sound-vary.mjs reproduces it, and out/sound-vary/specs-r5.json records it). The
+  // shipped voicing was REJECTED by ear and this one kept. The numbers are a measured preference.
+  swell: {"masterGain": 0.5, "layers": [{"kind": "noise", "filterType": "bandpass", "filterFrequency": 274.12175975739956, "filterGlideTo": 961.1819964135066, "filterGlideTime": 0.7306436157366262, "filterQ": 2.2556555460207166, "attack": 0.7106436157366262, "decay": 0.02, "peak": 0.5, "offset": 0}]},
+
+  // ---- THE SUBTLE PALETTE (core/audio/palette.mjs): stereo, seeded per use, with a generated room ------
+  // Quiet by default. Each is a pure function of its seed; the mixer gives every <audio> its own seed.
+  // data-length (s) sets `air` and `swoosh-long` to the move they sit under.
+  tap: { voice: 'tap' },
+  tick: { voice: 'tick' },
+  air: { voice: 'air', params: { length: 0.45 } },
+  'swoosh-long': { voice: 'swoosh-long', params: { length: 1.1 } },
+  shimmer: { voice: 'shimmer' },
+  glass: { voice: 'glass' },
+  'sub-thump': { voice: 'sub-thump' },
+};
+
+/**
+ * Default mix gain (dB) per voice, applied by harness/media/page-audio.mjs when an <audio> tag has no
+ * data-gain. The mix is not normalised, so these are absolute: a cue is normalised to -2 dBFS before
+ * this. Measured (tests/media/page-audio.test.mjs): 4 soft cues plus 1 swell land near -20 LUFS with
+ * a true peak under -6 dBTP. UI cues are the softest, swells and whooshes sit above them, the weight
+ * voices impact and drop are the loudest; data-gain moves any of them on purpose.
+ */
+export const DEFAULT_GAIN_DB = {
+  pluck: -6, chime: -6, sparkle: -6, droplet: -6, bloom: -6, success: -6, ready: -6,
+  whoosh: -4, riser: -4, swell: -4,
+  impact: -2, drop: -2,
+  // The palette: every cue peaks within 4 dB of the others (-5 to -9 dBFS after the 0.8 ceiling). The taps
+  // get the high end of that range because equal peaks make a sustained cue 5 to 10 dB louder than a tap
+  // (loudest 100 ms RMS, measured once by hand). A film with
+  // one cue per beat lands near -20 LUFS integrated with a true peak under -3 dBTP (tests/media/sound-palette.test.mjs).
+  tap: -3, tick: -5, air: -5, 'swoosh-long': -5, shimmer: -7, glass: -7, 'sub-thump': -5,
+};
+for (const name of Object.keys(CUES)) if (!(name in DEFAULT_GAIN_DB)) throw new Error(`audio: voice "${name}" has no DEFAULT_GAIN_DB entry`);

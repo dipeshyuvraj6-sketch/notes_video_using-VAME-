@@ -1,0 +1,314 @@
+#!/usr/bin/env node
+// vawe: the one command for authoring, rendering and checking a page film. `vawe --help` lists the verbs.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync, spawn } from 'node:child_process';
+import { ENGINE, CHECKOUT, WORK } from '../harness/lib/workspace.mjs';
+import { isUrl } from '../harness/lib/url.mjs';
+import { EXIT, ExitError } from '../harness/lib/exit-codes.mjs';
+import { closest, parseArgs, topHelp, UsageError, verbHelp } from '../harness/cli/parse.mjs';
+import { ALIASES, DEV_ALIASES, aliasNotice, aliasKey } from '../harness/cli/aliases.mjs';
+import { VERBS, IN_PROCESS, SERVED_VERBS, ALIAS_TARGETS, siteStep, stripChromeNoise, commitsBehind, staleNote } from '../harness/cli/verbs.mjs';
+import { newFilm, newFilmLines, readDetails, questionsJson, gatherFootage } from '../harness/cli/new.mjs';
+import { templateFilm } from '../harness/cli/template.mjs';
+import { markRunning } from '../harness/lib/render-wait.mjs';
+import { appendRun, readAllRuns, readRuns, filmKeyOf } from '../harness/lib/runlog.mjs';
+import { pageDigest } from '../harness/lib/approval.mjs';
+import { verbEvent, footerLine, untaggedLine, filmOfCall, imagesIn, reasonOf, readNotes, causeOf, refusalOf, resultOf, UNFILED } from '../harness/lib/verb-log.mjs';
+import { defaultRefFor } from '../harness/lib/refs.mjs';
+import { nextStep, recentPage } from '../harness/live/stage-say.mjs';
+import { verbStage } from '../harness/lib/trace/stages.mjs';
+import { recentFailedShipLines } from '../harness/lib/ship-status.mjs';
+import { newEvent } from '../harness/lib/run-events.mjs';
+import { doctorHintFromFile } from '../harness/lib/doctor-hint.mjs';
+import { ensureHooks, gitAt } from '../harness/lib/git-hooks.mjs';
+import { applyRenderEnv } from '../harness/cli/helpers.mjs';
+import { toolProbeLine } from '../harness/lib/tool-probe.mjs';
+import { nextSeen, aliasSeen, NEXT_UNCHANGED } from '../harness/lib/next-once.mjs';
+import { shellNext } from '../harness/lib/next-step.mjs';
+import { engineFrom, personText } from '../harness/lib/person-text.mjs';
+
+// Every line a verb prints passes through here, its own and its child scripts': an installed package names npx vawe and its own doc paths.
+function printForPerson(engineAt) {
+  for (const stream of [process.stdout, process.stderr]) {
+    const write = stream.write.bind(stream);
+    stream.write = (chunk, ...rest) => write(typeof chunk === 'string' || Buffer.isBuffer(chunk) ? personText(String(chunk), engineAt) : chunk, ...rest);
+  }
+}
+if (!CHECKOUT) printForPerson(engineFrom(WORK, ENGINE));
+
+const ROOT = ENGINE;
+const MAX_SCAN = 4_000_000;
+
+function requireFiles(verb, values, positional) {
+  (verb.positional || []).forEach((p, i) => {
+    if (p.kind === 'file' && !(p.remote && isUrl(positional[i])) && positional[i] && !fs.existsSync(positional[i])) throw new ExitError(EXIT.IO, `no such ${p.name}: ${positional[i]}`);
+  });
+  for (const f of verb.flags || []) {
+    if (f.kind === 'file' && values[f.name] && !fs.existsSync(values[f.name])) throw new ExitError(EXIT.IO, `no such file for --${f.name}: ${values[f.name]}`);
+  }
+  verb.exists?.(values, positional);
+}
+
+async function runInProcess(step, call) {
+  const out = (text) => { process.stdout.write(text); if (call.stdout.length < MAX_SCAN) call.stdout += text; call.all += text; };
+  let stderr = '';
+  const here = process.cwd();
+  process.chdir(WORK);
+  let code;
+  try {
+    code = await (await import(path.join(ROOT, step.script))).run(step.args, { env: { ...process.env, ...step.env, VAWE_VERB_NOTES: call.notes }, out, err: (text) => { stderr += text; } });
+  } finally {
+    process.chdir(here);
+  }
+  const clean = stripChromeNoise(stderr);
+  process.stderr.write(clean);
+  call.stderr = clean;
+  call.all += clean;
+  const hint = code === 0 ? null : doctorHintFromFile(ROOT, stderr);
+  if (hint) console.error(hint);
+  return { code, signal: null };
+}
+
+function runStep(step, call) {
+  if (IN_PROCESS.has(step.script)) return runInProcess(step, call);
+  const argv = step.node || [path.join(ROOT, step.script), ...step.args];
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, argv, { stdio: ['inherit', 'pipe', 'pipe'], cwd: WORK, env: { ...process.env, ...step.env, VAWE_VERB_NOTES: call.notes } });
+    let stderr = '';
+    child.stdout.on('data', (d) => { process.stdout.write(d); if (call.stdout.length < MAX_SCAN) call.stdout += d; if (call.all.length < MAX_SCAN) call.all += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.on('close', (code, signal) => {
+      const clean = stripChromeNoise(stderr);
+      process.stderr.write(clean);
+      call.stderr = clean;
+      call.all += clean;
+      const hint = code === 0 ? null : doctorHintFromFile(ROOT, stderr);
+      if (hint) console.error(hint);
+      resolve({ code: code ?? 1, signal });
+    });
+  });
+}
+
+async function execute(verb, rest, call) {
+  if (verb.raw) call.positional = rest;
+  if (verb.raw) return stepCode(await runStep(verb.build({}, rest)[0], call), call);
+  const { values, positional } = parseArgs(verb, rest);
+  call.positional = [...positional, ...(values.page ? [values.page] : [])];
+  requireFiles(verb, values, positional);
+  const named = verb.defaultRef && !values.ref && !values.alone ? defaultRefFor(verb.defaultRef(values, positional), { root: ROOT }) : null;
+  if (named) {
+    values.ref = named.file;
+    say(call, `ref: ${named.id}, named in the brief (${named.file}); pass --ref to use another`);
+  }
+  const steps = verb.build ? verb.build(values, positional) : null;
+  applyRenderEnv(verb, values, steps);
+  if (!steps && values['questions-json']) {
+    const { length, aspect, request, from } = values;
+    console.log(JSON.stringify(questionsJson(positional[0], { request, from, fromUrl: values['from-url'], siteWhere: values['from-url'] ? siteStep(values, positional[0]).where : undefined, length, aspect, details: readDetails(values) }), null, 2));
+    return 0;
+  }
+  if (!steps) return startFilm(values, positional[0], call);
+  const startedMs = Date.now();
+  const unmark = verb.name === 'critique' && call.positional[0] ? markRunning(call.positional[0], verb.name, WORK) : () => {};
+  try { return await runSteps(verb, values, positional, steps, call, startedMs, rest); } finally { unmark(); }
+}
+
+async function startFilm(values, name, call) {
+  if (values.template !== undefined) {
+    say(call, (await templateFilm({ id: values.template, name, key: values.key, slots: values.slot ?? [], work: WORK, engine: ROOT })).join('\n'));
+    return 0;
+  }
+  const site = values['from-url'] ? siteStep(values, name) : null;
+  const exists = fs.existsSync(path.join(WORK, 'films', name, 'page.html'));
+  if (site && exists) {
+    const ignored = ['request', 'from', 'length', 'aspect', 'title', 'answers', 'detail', 'defaults'].filter((f) => values[f] !== undefined);
+    if (ignored.length) say(call, `films/${name} exists: only the capture runs; ${ignored.map((f) => `--${f}`).join(', ')} ignored`);
+  } else {
+    const footage = values.footage ? await gatherFootage(WORK, name, values.footage) : null;
+    if (footage) say(call, `footage: ${footage.clips.length} clips in films/${name}/footage/, log in ${footage.log}; Read the log and its contact sheets before the Cut list`);
+    const made = newFilm(name, { from: values.from, fromUrl: values['from-url'], siteWhere: site?.where, footage: footage?.clips, root: ROOT, work: WORK, length: values.length, aspect: values.aspect, title: values.title, request: values.request, details: readDetails(values), defaults: values.defaults });
+    if (!made.asked) {
+      appendRun(name, newEvent({ template: made.template, length: made.length, answered: made.answered, guessed: made.guesses, ranges: made.ranges }), { root: WORK });
+    }
+    say(call, newFilmLines(name, { ...made, fromUrl: values['from-url'] }).join('\n'));
+    const missing = made.asked ? null : toolProbeLine(ROOT);
+    if (missing) console.error(missing);
+    for (const line of recentFailedShipLines(readAllRuns(path.join(WORK, 'out')), Date.now())) console.error(line);
+    if (made.asked || !site) return 0;
+  }
+  const code = stepCode(await runStep(site, call), call);
+  if (code === 0) say(call, `captured: ${site.where}: ${values.tour ? 'play the mp4 in a film page (prompts/moves/demo/mask-rise.html)' : 'Read each PNG at full size, then name the frames you take in "Taken from"'}`);
+  return code;
+}
+
+async function runSteps(verb, values, positional, steps, call, startedMs, rest) {
+  for (const [i, step] of steps.entries()) {
+    if (step.label) say(call, `\n[${verb.name} ${i + 1}/${steps.length}: ${step.label}]`);
+    const code = stepCode(await runStep(step, call), call);
+    if (code !== 0 && step.advice && !call.signal) { say(call, `  advice: this step reported a mismatch (exit ${code}); ${verb.name} goes on`); continue; }
+    if (code !== 0) return code;
+  }
+  if (typeof verb.report === 'function') say(call, verb.report(values, positional, startedMs).join('\n'));
+  const nextStep = verb.next && !verb.nextInline ? (verb.next.step ?? verb.next)(values, positional) : null;
+  const next = nextStep == null ? null : shellNext(nextStep);
+  if (next) call.nextStep = nextStep;
+  if (next) say(call, `\n${nextSeen(filmOfRun(verb.name, call, rest).film, { next }, { root: WORK, sessionId: process.env.CLAUDE_CODE_SESSION_ID ?? null }) ? NEXT_UNCHANGED : `next: ${next}`}`);
+  return 0;
+}
+
+/** Prints a line of bin/vawe's own, and keeps it for the result file. */
+function say(call, text) {
+  console.log(text);
+  call.all += `${text}\n`;
+}
+
+function stepCode({ code, signal }, call) {
+  call.signal = signal;
+  return code;
+}
+
+function orNone(read, none) {
+  try { return read(); } catch (e) {
+    if (e.code === 'ENOENT') return none;
+    throw e;
+  }
+}
+
+/** The film a call concerns and its page: the page or mp4 it names, else the page film git sees as edited last (a remote still names none). */
+function filmOfRun(verbName, call, rest) {
+  const named = filmOfCall(verbName, call.positional, rest);
+  const given = call.positional.find((p) => p.endsWith('.html'));
+  const page = given ? path.resolve(WORK, given)
+    : named !== UNFILED ? path.join(WORK, 'films', named, 'page.html') : recentPage(WORK);
+  return { film: named === UNFILED && page ? filmKeyOf(page) : named, page };
+}
+
+function stageOf(verbName, rest, film, page) {
+  const used = Object.fromEntries(readRuns(film, WORK).filter((r) => r.cmd === 'verb' && r.exitCode === 0 && !(r.verb === 'dev' && /--(animatic|studio)\b/.test([r.args].flat().join(' ')))).map((r) => [r.verb, true]));
+  return verbStage({ verb: verbName, args: rest.join(' ') }, used) ?? (page ? orNone(() => nextStep(page, WORK).stage, null) : null);
+}
+
+function record(verb, rest, call, code, reason, endMs, alias = null) {
+  const { film, page } = filmOfRun(verb.name, call, rest);
+  const pageHash = page ? orNone(() => pageDigest(page), null) : null;
+  const event = verbEvent({ verb: verb.name, args: rest, stage: stageOf(verb.name, rest, film, page), startMs: call.startMs, endMs, exitCode: code, reason, slotWaitS: readNotes(call.notes).slotWaitS ?? null, fresh: readNotes(call.notes).fresh === true, verdict: readNotes(call.notes).verdict ?? null, images: imagesIn(call.stdout), pageHash, help: call.help, usage: call.usage, refused: refusalOf(call.stderr), alias });
+  try {
+    appendRun(film, event, { root: WORK });
+  } catch (e) {
+    console.error(`vawe: could not write the run log: ${e.message}`);
+  }
+}
+
+const bareCall = () => ({ startMs: Date.now(), positional: [], stdout: '', all: '', stderr: '', signal: null, notes: '', help: false, usage: false });
+
+/** With VAWE_RESULT set, writes what this call returned as JSON for a caller that reads data, not text. */
+function writeResult(verbName, call, code, reason) {
+  const file = process.env.VAWE_RESULT;
+  if (!file) return;
+  try {
+    fs.writeFileSync(file, JSON.stringify(resultOf({ verb: verbName, code, reason, text: call.all, work: WORK, nextStep: call.nextStep ?? readNotes(call.notes).nextStep ?? null })));
+  } catch (e) {
+    console.error(`vawe: could not write VAWE_RESULT: ${e.message}`);
+  }
+}
+
+const quietFooter =(rest) => rest.includes('--json') || rest.includes('--questions-json');
+
+function announceAlias(alias, argv, bin = 'vawe') {
+  const sessionId = process.env.CLAUDE_CODE_SESSION_ID ?? null;
+  if (!aliasSeen(aliasKey(alias, argv, { bin }), { root: WORK, sessionId })) console.error(aliasNotice(alias, argv, { short: !sessionId, bin }));
+}
+
+/** A verb that moved to bin/vawe-dev: run it there, say so once, and log the call with its old name. */
+async function runDevAlias(name, rest) {
+  announceAlias(name, [name, ...rest], 'vawe-dev');
+  const call = { ...bareCall(), positional: rest.filter((a) => !a.startsWith('-')), help: rest.includes('--help') || rest.includes('-h') };
+  const { code, signal } = await runStep({ node: [path.join(ROOT, 'bin', 'vawe-dev'), name, ...rest], env: { VAWE_LOGGED: '1' } }, call);
+  const endMs = Date.now();
+  const reason = code === 0 ? null : reasonOf({ code, signal, stderr: call.stderr });
+  call.usage = code === EXIT.USAGE;
+  record({ name }, rest, call, code, reason, endMs, name);
+  writeResult(name, call, code, reason);
+  if (!quietFooter(rest)) console.log(footerLine({ verb: name, code, reason, seconds: (endMs - call.startMs) / 1000 }));
+  process.exitCode = code;
+}
+
+async function main(args) {
+  let [name, ...rest] = args;
+  if (name === '--version' || name === '-v') return console.log(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
+  const hooksLine = CHECKOUT ? ensureHooks(gitAt(ROOT)) : '';
+  if (hooksLine) console.error(hooksLine);
+  if (name === 'mcp') return (await import('../harness/mcp/server.mjs')).serve();
+  if (name === 'agent') {
+    process.exitCode = await (await import('../pi/agent.mjs')).runAgent(rest).catch((e) => { console.error(`vawe: ${e.message}`); return 1; });
+    return;
+  }
+  if (name && DEV_ALIASES.includes(name) && !VERBS.some((v) => v.name === name)) return runDevAlias(name, rest);
+  const alias = name && !VERBS.some((v) => v.name === name) && ALIASES[name] ? name : null;
+  if (alias) {
+    try {
+      [name, ...rest] = ALIASES[alias](rest);
+    } catch (e) {
+      if (!(e instanceof UsageError)) throw e;
+      console.error(`vawe: ${e.message}`);
+      console.log(footerLine({ verb: alias, code: EXIT.USAGE, reason: e.message, seconds: 0 }));
+      record({ name: alias }, rest, { ...bareCall(), usage: true }, EXIT.USAGE, e.message, Date.now(), alias);
+      writeResult(alias, bareCall(), EXIT.USAGE, e.message);
+      process.exitCode = EXIT.USAGE;
+      return;
+    }
+    announceAlias(alias, [name, ...rest]);
+  }
+  if (!name || name === '--help' || name === '-h' || name === 'help') return console.log(topHelp(VERBS, { all: rest.includes('--all'), served: SERVED_VERBS }));
+  const verb = [...VERBS, ...ALIAS_TARGETS].find((v) => v.name === name);
+  if (!verb) {
+    const guess = closest(name, VERBS.map((v) => v.name));
+    const stale = !CHECKOUT ? '' : staleNote(commitsBehind((args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })));
+    const message = `unknown verb ${name}; valid: ${VERBS.map((v) => v.name).join(' ')}${guess ? `; did you mean ${guess}?` : ''}${stale ? `; ${stale}` : ''}`;
+    console.error(`vawe: ${message}`);
+    console.log(footerLine({ verb: name, code: EXIT.USAGE, reason: `unknown verb ${name}`, seconds: 0 }));
+    record({ name }, rest, { ...bareCall(), usage: true }, EXIT.USAGE, `unknown verb ${name}`, Date.now());
+    writeResult(name, bareCall(), EXIT.USAGE, `unknown verb ${name}`);
+    process.exitCode = EXIT.USAGE;
+    return;
+  }
+  if (rest.includes('--help') || rest.includes('-h')) {
+    record(verb, rest, { ...bareCall(), help: true, positional: rest.filter((a) => !a.startsWith('-')) }, 0, null, Date.now(), alias);
+    writeResult(verb.name, bareCall(), 0, null);
+    return console.log(verbHelp(verb));
+  }
+  const untagged = untaggedLine(verb.name);
+  if (untagged) console.error(untagged);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vawe-verb-'));
+  const call = { ...bareCall(), notes: path.join(dir, 'notes.jsonl') };
+  let code = 0;
+  let reason = null;
+  try {
+    code = await execute(verb, rest, call);
+    if (code !== 0) reason = reasonOf({ code, signal: call.signal, stderr: call.stderr });
+    const fix = code !== 0 && verb.fix ? verb.fix(reason, call.positional) : null;
+    if (fix) console.error(`fix: ${fix}`);
+    if (code !== 0 && causeOf(reason, code) === 'browser lost') {
+      const { browserLog } = await import('../harness/media/preview-server.mjs');
+      for (const log of [browserLog(true), browserLog(false)].filter((f) => fs.existsSync(f))) console.error(`Chrome log (why the browser was lost): ${log}`);
+    }
+  } catch (e) {
+    const known = e instanceof ExitError;
+    call.usage = e instanceof UsageError;
+    code = known ? e.exitCode : EXIT.ERROR;
+    reason = known ? e.message : `exit 1: ${e.message}`;
+    console.error(known ? `vawe: ${e.message}` : e.stack);
+    const hint = known ? null : doctorHintFromFile(ROOT, String(e.stack));
+    if (hint) console.error(hint);
+  }
+  const endMs = Date.now();
+  record(verb, rest, call, code, reason, endMs, alias);
+  writeResult(verb.name, call, code, reason);
+  fs.rmSync(dir, { recursive: true, force: true });
+  if (!quietFooter(rest)) console.log(footerLine({ verb: verb.name, code, reason, seconds: (endMs - call.startMs) / 1000 }));
+  process.exitCode = code;
+}
+
+main(process.argv.slice(2));

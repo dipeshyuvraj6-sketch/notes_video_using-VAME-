@@ -1,0 +1,36 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="paper">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1.8">
+<title>move: thanks sweep</title>
+<link rel="stylesheet" href="/prompts/moves/demo/demo.css">
+<style>
+  @property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+  .drift { display: grid; justify-items: start; gap: var(--s3); }
+  .sweep { position: relative; --p: 0%; }
+  .sweep .t { display: block; white-space: nowrap; -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--p) - 9%), transparent var(--p)); mask-image: linear-gradient(90deg, #000 calc(var(--p) - 9%), transparent var(--p)); }
+  .big .t { font: 800 calc(var(--u) * 14)/1.08 var(--sans); letter-spacing: -0.045em; }
+  .sub .t { font: 500 var(--t-head)/1.2 var(--sans); color: var(--muted); letter-spacing: -0.015em; }
+  .sub .t { display: flex; align-items: center; gap: var(--s3); }
+  .thumb { flex: none; width: calc(var(--u) * 17); aspect-ratio: 16 / 9; height: auto; border-radius: var(--r-chip); }
+  .bar { position: absolute; top: 8%; bottom: 8%; left: var(--p); width: calc(var(--u) * 1); margin-left: calc(var(--u) * -0.5); border-radius: var(--u); background: var(--accent); }
+</style>
+</head>
+<body>
+<div class="drift">
+  <div class="sweep big"><span class="t">Thanks for watching.</span><i class="bar"></i></div>
+  <div class="sweep sub"><span class="t"><img class="photo thumb" src="/prompts/moves/demo/assets/photos/ridge.jpg" alt="">Next film: the changelog, Oct 14.</span></div>
+</div>
+<script type="module">
+import { EASE } from '/core/motion/presets.js';
+// the mask edge and the bar read one custom property, so the bar is always exactly on the leading edge
+[[0, 950], [140, 950]].forEach(([at, dur], i) => {
+  const s = document.querySelectorAll('.sweep')[i];
+  s.animate([{ '--p': '0%' }, { '--p': '112%' }], { duration: dur, delay: at, easing: EASE.land, fill: 'both' });
+  s.querySelector('.bar')?.animate([{ opacity: 1 }, { opacity: 1, offset: 0.3 }, { opacity: 0, offset: 0.42 }, { opacity: 0 }], { duration: dur, delay: at, easing: 'linear', fill: 'both' });
+});
+document.querySelector('.drift').animate([{ translate: '0 0' }, { translate: '-2.4vw 0' }], { duration: 1800, easing: EASE.glide, fill: 'both' });
+</script>
+</body>
+</html>

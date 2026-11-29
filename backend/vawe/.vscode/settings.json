@@ -1,0 +1,8 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["films/scene/!(schema).json"],
+      "url": "./films/scene/schema.json"
+    }
+  ]
+}

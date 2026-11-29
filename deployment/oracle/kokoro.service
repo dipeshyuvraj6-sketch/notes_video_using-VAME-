@@ -1,0 +1,20 @@
+[Unit]
+Description=Native Kokoro CPU speech service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vawe
+Group=vawe
+WorkingDirectory=/opt/notes-to-video/backend
+Environment=HF_HOME=/var/lib/notes-to-video/huggingface
+Environment=KOKORO_MODEL=kokoro
+Environment=KOKORO_VOICE=af_sarah
+Environment=FFMPEG_PATH=/usr/bin/ffmpeg
+ExecStart=/opt/notes-to-video/.venv-kokoro/bin/uvicorn kokoro_service:app --host 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

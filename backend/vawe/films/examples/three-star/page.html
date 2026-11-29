@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1.2">
+<meta name="signature" content="band=professional; ease=land; stagger=0; seam=hard cut; palette=cool neutral; thread=object (the star)">
+<script type="application/json" id="authoring">{"allow": ["one-band@0.2", "no-brief"], "_why": {"one-band@0.2": "a 1.2 s structure example: one pop at 0.2 s and one entrance, both in the 0.3 to 0.5 s band, with no payoff beat to slow down", "no-brief": "a 1.2 s structure example: the word lands at 0.2 s and holds 0.5 s; it shows page structure (three.js, onFrame, one WAAPI word), not an answer to a request"}}</script>
+<script type="importmap">{"imports":{"three":"/assets/vendor/three.module.min.js"}}</script>
+<style>
+  html, body { margin: 0; background: #0b0d10; overflow: hidden; }
+  #gl { display: block; }
+  #word { position: fixed; left: 0; right: 0; bottom: 14%; text-align: center;
+    font: 700 96px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.08em;
+    color: #f3f6ff; opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="word">STARLIGHT</div>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+import '/core/engine/page-api.js';
+import { EASE } from '/core/motion/presets.js';
+
+const canvas = document.getElementById('gl');
+const w = window.innerWidth, h = window.innerHeight;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(w, h, false);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
+camera.position.set(0, 0, 4);
+
+// The tuned lighting rig from core/three/index.js, not four lights re-hand-tuned: 'metal' picks the
+// bright softbox room an iridescent/metal body wants (the glass room is mostly dark, tuned for
+// transmission instead).
+vawe.three.studio(renderer, scene, { kind: 'metal' });
+
+// A plain rounded four-point star, extruded from its own SVG path (M/L/Q only).
+const STAR_D = 'M83.91,5.91 L42.96,20.96 Q26.87,26.87 20.96,42.96 L5.91,83.91 Q0,100 -5.91,83.91 '
+  + 'L-20.96,42.96 Q-26.87,26.87 -42.96,20.96 L-83.91,5.91 Q-100,0 -83.91,-5.91 L-42.96,-20.96 '
+  + 'Q-26.87,-26.87 -20.96,-42.96 L-5.91,-83.91 Q0,-100 5.91,-83.91 L20.96,-42.96 Q26.87,-26.87 42.96,-20.96 '
+  + 'L83.91,-5.91 Q100,0 83.91,5.91 Z';
+const geometry = vawe.three.extrude(STAR_D, { depth: 0.22, bevel: 0.05 });
+const mat = vawe.three.material('iridescent');
+const star = new THREE.Mesh(geometry, mat);
+scene.add(star);
+
+// One HTML word, entering on a plain Web Animations entrance (element.animate()), seeked by the same
+// clock that drives the star: no second timing system for the one word on screen.
+const word = document.getElementById('word');
+word.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 200, fill: 'both', easing: EASE.land });
+word.animate([{ transform: 'translateY(18px)' }, { transform: 'translateY(0px)' }], { duration: 500, delay: 200, fill: 'both', easing: EASE.land });
+
+// SPIN_RATE: a half-turn (PI rad) every 0.3s, so the star's flat face is EDGE-ON (rotation.y == PI/2
+// mod PI) at every multiple of 0.3s, in particular the two times this page is judged against: 0.6s and
+// 0.9s. Posed ABSOLUTELY from t (phase PI/2 at t=0), never accumulated: renderFrame(n) stays pure in n.
+const SPIN_RATE = Math.PI / 0.3;
+
+// vawe.value(row, t): the star's entrance pop, 0 -> 1 over its first 0.3s, sampled off the SAME
+// timing-sheet row shape (core/motion/timeline.js) an HTML entrance would read, so a 3D scale and an
+// HTML transform never carry two clocks.
+const POP = { at: 0, dur: 0.3, from: 0, to: 1, ease: 'ease-out' };
+
+vawe.onFrame((t) => {
+  const pop = vawe.value(POP, t);
+  star.scale.setScalar(0.4 + 0.6 * pop);
+  star.rotation.y = Math.PI / 2 + t * SPIN_RATE;
+  star.rotation.x = 0.18;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

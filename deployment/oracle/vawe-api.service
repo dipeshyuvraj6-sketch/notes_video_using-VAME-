@@ -1,0 +1,21 @@
+[Unit]
+Description=Vawe PDF-to-video API
+After=network-online.target kokoro.service
+Requires=kokoro.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vawe
+Group=vawe
+WorkingDirectory=/opt/notes-to-video/backend
+EnvironmentFile=/etc/notes-to-video/backend.env
+Environment=PORT=3001
+Environment=KOKORO_BASE_URL=http://127.0.0.1:3000/api/v1
+Environment=PUPPETEER_CACHE_DIR=/var/lib/notes-to-video/puppeteer
+ExecStart=/usr/bin/node /opt/notes-to-video/backend/server.js
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

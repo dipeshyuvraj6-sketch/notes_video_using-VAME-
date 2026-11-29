@@ -1,0 +1,27 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="swiss">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<meta name="blank" content="0-0.1">
+<title>move: tracking collapse</title>
+<link rel="stylesheet" href="/prompts/moves/demo/demo.css">
+<style>
+  /* 14u, not the usual 18: the word is 1.8x its settled width at the first frame, and it has to fit then */
+  h1 { margin: 0; font: 600 calc(var(--u) * 14)/1 var(--sans); text-transform: uppercase;
+       white-space: nowrap; letter-spacing: 0.35em; text-indent: 0.35em; opacity: 0; filter: blur(0.06em);
+       animation-name: converge, sharpen; animation-duration: 0.9s, 0.5s; animation-delay: 0.1s, 0.1s;
+       animation-timing-function: var(--settle), var(--settle); animation-fill-mode: both, both; }
+  /* letter-spacing adds a trailing gap after the last letter; text-indent of the same size keeps the word centred while it collapses */
+  @keyframes converge { to { letter-spacing: 0.02em; text-indent: 0.02em; } }
+  @keyframes sharpen { to { opacity: 1; filter: blur(0); } }
+</style>
+</head>
+<body>
+<h1>Converge</h1>
+<script type="module">
+import { EASE } from '/core/motion/presets.js';
+document.documentElement.style.setProperty('--settle', EASE.land);
+</script>
+</body>
+</html>

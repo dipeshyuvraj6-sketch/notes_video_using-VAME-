@@ -1,0 +1,555 @@
+{
+  "agent-progress": {
+    "hash": "f45c6cc97346015a",
+    "crf": 16
+  },
+  "ai-stream-response": {
+    "hash": "680b0d2c1ea4d89f",
+    "crf": 16
+  },
+  "ai-stream-response-dark": {
+    "hash": "e1649bcb930d881f",
+    "crf": 16
+  },
+  "anchor-cycle": {
+    "hash": "a5edad80d4bca520",
+    "crf": 16
+  },
+  "approval-gate": {
+    "hash": "c4e556edc6154ba3",
+    "crf": 16
+  },
+  "approval-gate-dark": {
+    "hash": "b9384c41998365c0",
+    "crf": 16
+  },
+  "aurora-drift": {
+    "hash": "852abbb9717894f6",
+    "crf": 16
+  },
+  "avatar-world": {
+    "hash": "af1cebca94a785ef",
+    "crf": 16
+  },
+  "before-after-wipe": {
+    "hash": "58641e992af38e40",
+    "crf": 16
+  },
+  "before-after-wipe-dark": {
+    "hash": "e6504eafa11b7f15",
+    "crf": 16
+  },
+  "blur-word-cascade": {
+    "hash": "3e9bc648aa12b6a3",
+    "crf": 16
+  },
+  "bracket-callout": {
+    "hash": "4f15fe30dce06d93",
+    "crf": 16
+  },
+  "calm-lockup": {
+    "hash": "d61c5c500a32853f",
+    "crf": 16
+  },
+  "camera-moves": {
+    "hash": "27d1c5e803d0156c",
+    "crf": 19
+  },
+  "caption-editorial": {
+    "hash": "2984553cd593ab53",
+    "crf": 16
+  },
+  "caption-karaoke": {
+    "hash": "3a488153a012a667",
+    "crf": 16
+  },
+  "card-assemble": {
+    "hash": "d8be032a4616af32",
+    "crf": 16
+  },
+  "caret-door": {
+    "hash": "7aceb499d182c38e",
+    "crf": 16
+  },
+  "caret-follow": {
+    "hash": "569c594bb114b5ae",
+    "crf": 16,
+    "clip": "ae546f61f1b5"
+  },
+  "caret-typing": {
+    "hash": "7ac267d16fb5a1ee",
+    "crf": 16
+  },
+  "chain-beats": {
+    "hash": "a7b1cea3c51f0307",
+    "crf": 16
+  },
+  "chart-build": {
+    "hash": "c186f6c4b0e27f63",
+    "crf": 16
+  },
+  "circling-elements": {
+    "hash": "4b031ce8cbe3b6c9",
+    "crf": 16,
+    "clip": "0b25180b4202"
+  },
+  "clip-expand": {
+    "hash": "cc200524b51c5e6e",
+    "crf": 16
+  },
+  "color-block-wipe": {
+    "hash": "684b0166b5a32986",
+    "crf": 16
+  },
+  "command-palette-summon": {
+    "hash": "a3a7c913f12b0118",
+    "crf": 16
+  },
+  "count-up": {
+    "hash": "61cba40ae39a0b0e",
+    "crf": 16
+  },
+  "counter-dive": {
+    "hash": "0b0db7d38381e406",
+    "crf": 16
+  },
+  "crash-zoom": {
+    "hash": "5bd4d59b022583af",
+    "crf": 16
+  },
+  "css-box": {
+    "hash": "46a9fe8bd4f4b3b2",
+    "crf": 19
+  },
+  "css-box-dark": {
+    "hash": "e507069f160db5ac",
+    "crf": 19
+  },
+  "cta-morph-press": {
+    "hash": "e1927694402d251a",
+    "crf": 16
+  },
+  "cta-pop": {
+    "hash": "a792ec4a342ed5ca",
+    "crf": 16
+  },
+  "cursor-click": {
+    "hash": "68deae17f83cde34",
+    "crf": 16
+  },
+  "cursor-spotlight": {
+    "hash": "f0ecda090a7b0e05",
+    "crf": 16
+  },
+  "cut-on-motion": {
+    "hash": "0095d13492838272",
+    "crf": 16
+  },
+  "device-tilt-stage": {
+    "hash": "7479885f31e3ffdc",
+    "crf": 19
+  },
+  "device-tilt-stage-dark": {
+    "hash": "5c8308cd872f9ac5",
+    "crf": 19
+  },
+  "diff-card": {
+    "hash": "1a3d05a912d449a4",
+    "crf": 16
+  },
+  "diff-card-dark": {
+    "hash": "f25236705c46c329",
+    "crf": 16
+  },
+  "dot-grid-wave": {
+    "hash": "85ca51ad89038713",
+    "crf": 19
+  },
+  "drift-hold": {
+    "hash": "bae1a71db5f13a6d",
+    "crf": 16,
+    "clip": "c0f85105f8a2"
+  },
+  "drop-and-land": {
+    "hash": "75cc98840afc12cb",
+    "crf": 16
+  },
+  "echo-trail": {
+    "crf": 16,
+    "hash": "0889da8fc0c1aecc"
+  },
+  "exit-fast": {
+    "hash": "f6de90c301cae9ab",
+    "crf": 16
+  },
+  "exposure-flash": {
+    "hash": "f2ee7927c6519427",
+    "crf": 22
+  },
+  "flap-resolve": {
+    "hash": "b70393396181695f",
+    "crf": 19
+  },
+  "flap-resolve-dark": {
+    "hash": "c53aaf6afc052c87",
+    "crf": 16
+  },
+  "glow-record": {
+    "hash": "77aa40c8d861ed8d",
+    "crf": 16
+  },
+  "gooey-filter": {
+    "hash": "2dfa92be6041b945",
+    "crf": 16,
+    "clip": "b23000bdd694"
+  },
+  "gradient-mesh-field": {
+    "hash": "88f724d0aa09106d",
+    "crf": 16
+  },
+  "grain-field": {
+    "hash": "95b548538604a038",
+    "crf": 25
+  },
+  "grid-stagger-wave": {
+    "hash": "b43bf685b1d89a4e",
+    "crf": 16
+  },
+  "grid-tile-flip": {
+    "hash": "ddf725a886904ab2",
+    "crf": 16
+  },
+  "halftone-field": {
+    "hash": "a29a3dc59adb21cd",
+    "crf": 19
+  },
+  "hand-drawn-notes": {
+    "hash": "bf0d94234eb5e8e0",
+    "crf": 16
+  },
+  "highlight-sweep": {
+    "hash": "6316dd3e4a866c4d",
+    "crf": 16
+  },
+  "ink-warp": {
+    "hash": "1314ffd34dcb04cc",
+    "crf": 22
+  },
+  "integration-hub": {
+    "hash": "be7f57ae4ad3351b",
+    "crf": 16
+  },
+  "iris-wipe": {
+    "hash": "d82aa9aae3a0a01c",
+    "crf": 16
+  },
+  "lens": {
+    "hash": "ab49de3c68516396",
+    "crf": 19,
+    "clip": "b81c13b716a0"
+  },
+  "letter-3d-swap": {
+    "hash": "3c909a0c6b141bca",
+    "crf": 16
+  },
+  "letter-stagger": {
+    "hash": "0dd399ab3f6a45d0",
+    "crf": 16
+  },
+  "letter-swap": {
+    "hash": "ca649c5dfa44fda5",
+    "crf": 16,
+    "clip": "49b1e986fe9b"
+  },
+  "light-leak-transition": {
+    "hash": "481b33b3b4cd93f7",
+    "crf": 16
+  },
+  "light-pool": {
+    "hash": "6db634eee058fd14",
+    "crf": 16
+  },
+  "liquid-displace": {
+    "hash": "c05c7608263602d7",
+    "crf": 16
+  },
+  "liquid-wipe": {
+    "hash": "ae71c595fdb28300",
+    "crf": 16
+  },
+  "logo-sting": {
+    "hash": "e5f58d76d166ec61",
+    "crf": 16
+  },
+  "logo-wall": {
+    "hash": "afb7b10bc2861f7f",
+    "crf": 19
+  },
+  "lower-third": {
+    "hash": "40e52015193e2e61",
+    "crf": 16
+  },
+  "luma-matte-dissolve": {
+    "hash": "e7034bf8590df790",
+    "crf": 22
+  },
+  "mark-trace": {
+    "hash": "ed54fa9eb3d90e54",
+    "crf": 16
+  },
+  "marker-highlight": {
+    "hash": "199d34c427ed2353",
+    "crf": 16
+  },
+  "marquee-along-path": {
+    "hash": "6bf69ce0c45e8804",
+    "crf": 19,
+    "clip": "2f1d542de76b"
+  },
+  "mask-rise": {
+    "hash": "1727a8a2419f35c2",
+    "crf": 19
+  },
+  "match-cut": {
+    "hash": "d4fcde5cbe4a0e7d",
+    "crf": 16
+  },
+  "media-between-text": {
+    "hash": "47b01ce35f8df9e1",
+    "crf": 16
+  },
+  "model-picker": {
+    "hash": "c5fefb9cf1f62641",
+    "crf": 16
+  },
+  "model-picker-dark": {
+    "hash": "9975e694da05f490",
+    "crf": 16
+  },
+  "notification-pop": {
+    "hash": "6b449ad80bf1f0fb",
+    "crf": 16
+  },
+  "notification-pop-dark": {
+    "hash": "58d0c6047690251b",
+    "crf": 16
+  },
+  "outline-fill": {
+    "hash": "a60ad4404ad1325d",
+    "crf": 16
+  },
+  "overwhelm-collapse": {
+    "hash": "c29c88c66fdf549f",
+    "crf": 19
+  },
+  "pan-stations": {
+    "hash": "ec4110bc959d541e",
+    "crf": 19
+  },
+  "panel-live-sync": {
+    "hash": "99be7128950588b3",
+    "crf": 16
+  },
+  "parallax-dive": {
+    "hash": "3a39de63aac28d84",
+    "crf": 19
+  },
+  "photo-particles": {
+    "hash": "822762b89a1983a5",
+    "crf": 31
+  },
+  "pixelate-svg-filter": {
+    "hash": "1b0b0bc275c1b603",
+    "crf": 16,
+    "clip": "ef706b9f6f36"
+  },
+  "progress-timeline": {
+    "hash": "e5d5294f7997708e",
+    "crf": 16
+  },
+  "pull-back-reveal": {
+    "hash": "76495b20e20debe5",
+    "crf": 19
+  },
+  "push-blur": {
+    "hash": "212fb60ce71b42a1",
+    "crf": 16
+  },
+  "rack-focus": {
+    "hash": "ea777777040a2bc4",
+    "crf": 19
+  },
+  "scale-punch": {
+    "hash": "599b8a41efbe612a",
+    "crf": 16
+  },
+  "shadow-handoff": {
+    "hash": "20399e0d238a2d7b",
+    "crf": 16
+  },
+  "shape-morph-wipe": {
+    "hash": "635207cc5ff42c91",
+    "crf": 16
+  },
+  "shape-trace-morph": {
+    "hash": "f97ef7bccafd6d51",
+    "crf": 16
+  },
+  "simple-marquee": {
+    "hash": "50169d01948adb1c",
+    "crf": 19
+  },
+  "skeleton-reveal": {
+    "hash": "7342a2c9a0c29cdd",
+    "crf": 16
+  },
+  "skeleton-reveal-dark": {
+    "hash": "e352370a73a72e41",
+    "crf": 16
+  },
+  "slice-shift": {
+    "hash": "a6357261f4eaf5c8",
+    "crf": 16
+  },
+  "smear-stretch": {
+    "hash": "804eaee575237e5b",
+    "crf": 16
+  },
+  "speed-ramp-freeze": {
+    "hash": "f117e593b228ea82",
+    "crf": 16
+  },
+  "spin-rotation": {
+    "hash": "99fdf63b8d028415",
+    "crf": 16
+  },
+  "spin-transition": {
+    "hash": "8f6c0a91ca351a38",
+    "crf": 16
+  },
+  "split-reveal": {
+    "crf": 16,
+    "hash": "db8456d841d74b2c"
+  },
+  "spotlight-dim": {
+    "crf": 16,
+    "hash": "c9a1d025d60f5e1f"
+  },
+  "stack-cover": {
+    "hash": "11e2c7608219fcb0",
+    "crf": 16
+  },
+  "strikethrough-replace": {
+    "hash": "8f39aeab1b7fe6a2",
+    "crf": 16
+  },
+  "success-check": {
+    "hash": "4f1444a766becaaf",
+    "crf": 16
+  },
+  "swipe-continues": {
+    "hash": "d7ef7e18e87115d3",
+    "crf": 16
+  },
+  "terminal-run": {
+    "hash": "15cf2d9d261c39dc",
+    "crf": 16
+  },
+  "terminal-run-dark": {
+    "hash": "627b89f28b012ec9",
+    "crf": 16
+  },
+  "text-as-mask": {
+    "hash": "cd510bf3d82fb07e",
+    "crf": 16
+  },
+  "text-on-path": {
+    "hash": "9a27af435c747ffb",
+    "crf": 16
+  },
+  "text-scramble-decode": {
+    "hash": "5e72291b8edee61b",
+    "crf": 16
+  },
+  "thanks-sweep": {
+    "hash": "789d518134aaafcd",
+    "crf": 16
+  },
+  "thumbnail-grid": {
+    "hash": "aeda38be99671867",
+    "crf": 16
+  },
+  "ticker-takeover": {
+    "hash": "4d8597f9a1f16c14",
+    "crf": 16
+  },
+  "toggle-horizon": {
+    "hash": "5d634f1e2a0575c7",
+    "crf": 16
+  },
+  "tracking-collapse": {
+    "hash": "f4b489ddac282424",
+    "crf": 16
+  },
+  "type-fill-transition": {
+    "hash": "b60d365873274db9",
+    "crf": 16
+  },
+  "type-match-cut": {
+    "hash": "74a90dd12208a856",
+    "crf": 16
+  },
+  "ui-focus-zoom": {
+    "hash": "071e5a41e58a2f86",
+    "crf": 16
+  },
+  "ui-strip-away": {
+    "hash": "32cbc47d8b01014e",
+    "crf": 16
+  },
+  "underline-draw": {
+    "hash": "6e0f9d49cb5922ec",
+    "crf": 16
+  },
+  "underline-road": {
+    "hash": "632fcd22e1784ab3",
+    "crf": 16
+  },
+  "variable-weight-wave": {
+    "hash": "98fa313aeab5a7a1",
+    "crf": 16
+  },
+  "vertical-cut-reveal": {
+    "hash": "79ac347a10669706",
+    "crf": 16,
+    "clip": "7ab516b10c31"
+  },
+  "weight-morph": {
+    "hash": "6f784dacd60212f2",
+    "crf": 16
+  },
+  "whip-pan": {
+    "hash": "fb65799193555e18",
+    "crf": 16
+  },
+  "word-portal": {
+    "hash": "72fe8235a2a75229",
+    "crf": 16
+  },
+  "word-swap-slot": {
+    "crf": 16,
+    "hash": "4a2a838ebf7442f7"
+  },
+  "word-sweep": {
+    "hash": "d57436074af5e53e",
+    "crf": 16
+  },
+  "wordmark-cascade": {
+    "hash": "a67be905ea84c9ef",
+    "crf": 16
+  },
+  "zoom-through": {
+    "hash": "819006f0975d4b62",
+    "crf": 16
+  }
+}

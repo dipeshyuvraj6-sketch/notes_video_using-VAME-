@@ -1,0 +1,46 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="daylight">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1.4">
+<title>move: bracket callout</title>
+<link rel="stylesheet" href="/prompts/moves/demo/demo.css">
+<style>
+  .card { width: calc(var(--u) * 122); padding: var(--s5); }
+  .card h2 { display: flex; align-items: center; gap: var(--s2); margin: 0 0 var(--s4); font: 600 var(--t-body)/1 var(--sans); color: var(--muted); }
+  .card h2 .ws { display: flex; align-items: center; gap: calc(var(--u) * 1.4); color: var(--ink); font-weight: 700; letter-spacing: -0.02em; }
+  .card h2 .ws .logo-mark { width: calc(var(--u) * 5.2); height: calc(var(--u) * 5.2); }
+  .card h2 .ws::after { content: ""; width: 1px; height: 1em; margin-left: var(--s1); background: var(--line); }
+  .row { display: flex; align-items: center; justify-content: space-between; }
+  .metric { display: flex; align-items: baseline; gap: var(--s2); font: 700 calc(var(--u) * 15)/1 var(--sans); letter-spacing: -0.045em; }
+  .metric small { font: 600 var(--t-body)/1 var(--sans); letter-spacing: 0; color: var(--muted); white-space: nowrap; }
+
+  /* the target keeps its own box; the frame is drawn around it, 0.5em out */
+  .target { position: relative; display: inline-flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-chip); background: var(--raised); font: 600 var(--t-lead)/1 var(--sans); }
+  .target .icon { width: calc(var(--u) * 5.6); height: calc(var(--u) * 5.6); }
+  .frame { position: absolute; inset: calc(var(--u) * -1.6); pointer-events: none; --far: calc(var(--u) * 13); --arm: calc(var(--u) * 3.6); --w: calc(var(--u) * 0.7); --rad: calc(var(--u) * 0.8); }
+  .c { position: absolute; width: var(--arm); height: var(--arm); border: 0 solid var(--accent); opacity: 0;
+       animation-duration: 0.55s; animation-delay: 0.35s; animation-timing-function: var(--land); animation-fill-mode: both; }
+  .tl { left: 0; top: 0; border-width: var(--w) 0 0 var(--w); border-top-left-radius: var(--rad); animation-name: tl; }
+  .tr { right: 0; top: 0; border-width: var(--w) var(--w) 0 0; border-top-right-radius: var(--rad); animation-name: tr; }
+  .bl { left: 0; bottom: 0; border-width: 0 0 var(--w) var(--w); border-bottom-left-radius: var(--rad); animation-name: bl; }
+  .br { right: 0; bottom: 0; border-width: 0 var(--w) var(--w) 0; border-bottom-right-radius: var(--rad); animation-name: br; }
+  /* the landing curve overshoots past 1, so each corner dips a little inside the box before it settles */
+  @keyframes tl { from { translate: calc(var(--far) * -1) calc(var(--far) * -1); opacity: 0; } 12% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+  @keyframes tr { from { translate: var(--far) calc(var(--far) * -1); opacity: 0; } 12% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+  @keyframes bl { from { translate: calc(var(--far) * -1) var(--far); opacity: 0; } 12% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+  @keyframes br { from { translate: var(--far) var(--far); opacity: 0; } 12% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2><span class="ws"><span data-logo="orbital"></span>Orbital</span>Renders this week</h2>
+  <div class="row"><span class="metric">2,418<small>+18%</small></span><span class="target"><svg class="icon bold" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>Export<span class="frame"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></span></span></div>
+</div>
+<script type="module">
+import '/prompts/moves/demo/assets/logos.js';
+import { EASE } from '/core/motion/presets.js';
+document.documentElement.style.setProperty('--land', EASE.pop);
+</script>
+</body>
+</html>

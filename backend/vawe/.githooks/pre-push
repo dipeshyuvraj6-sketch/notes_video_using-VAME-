@@ -1,0 +1,32 @@
+#!/bin/sh
+# pre-push: push-guard on the pushed range, then harness/dev/pre-push.mjs: the guards that always run
+# (em dash scan, doc references, bench) and only the checks the changed paths can affect (unit tests, e2e). It prints
+# what it chose and why; a path it does not know runs everything. Ratchets and doc references warn, they do not block.
+# Bypass with `git push --no-verify` when you know better. Installed by `make install-hooks`.
+
+hooks_path="$(git config core.hooksPath 2>/dev/null || true)"
+case "$hooks_path" in
+  /*) echo "! core.hooksPath is absolute ($hooks_path); it will not follow this worktree. Run: make install-hooks" >&2 ;;
+esac
+
+# git exports these to a hook; a test that makes a temp repo would otherwise commit to, configure and push this repo.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_CONFIG_PARAMETERS
+
+# push-guard reads the refs git hands this hook on stdin and scans the whole pushed range for an
+# assistant attribution or a force-added ignored file.
+ranges=""
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "0000000000000000000000000000000000000000" ] && continue
+  if [ "$remote_sha" = "0000000000000000000000000000000000000000" ]; then
+    range="$local_sha"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  ranges="$ranges --range $range"
+  node harness/dev/push-guard.mjs "$range" || { echo "pre-push blocked by push-guard." >&2; exit 1; }
+done
+
+# shellcheck disable=SC2086
+node harness/dev/pre-push.mjs $ranges || exit 1
+node harness/dev/ci-status.mjs || true
+exit 0

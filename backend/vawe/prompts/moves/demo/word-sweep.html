@@ -1,0 +1,33 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="signal">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1.5">
+<title>move: word colour sweep</title>
+<link rel="stylesheet" href="/prompts/moves/demo/demo.css">
+<style>
+  body { padding: 0 8vw; text-align: center; }
+  h1 { margin: 0; font: 700 calc(var(--u) * 11)/1.12 var(--sans); letter-spacing: -0.035em; color: var(--faint); }
+  h1 span { display: inline-block; white-space: pre; }
+</style>
+</head>
+<body>
+<h1>ship films people actually watch</h1>
+<script type="module">
+import { EASE } from '/core/motion/presets.js';
+const h1 = document.querySelector('h1');
+const words = h1.textContent.split(' ').map((w, i, a) =>
+  Object.assign(document.createElement('span'), { textContent: i < a.length - 1 ? w + ' ' : w }));
+h1.replaceChildren(...words);
+const css = getComputedStyle(document.documentElement);
+const dim = css.getPropertyValue('--faint'), ink = css.getPropertyValue('--ink'), accent = css.getPropertyValue('--accent');
+// 140 ms per word is faster than reading (about 250 ms), so the sweep leads the eye instead of following it
+const beat = 150, step = 140;
+words.forEach((s, i) => {
+  const last = i === words.length - 1;
+  s.animate([{ color: dim }, { color: accent, offset: 0.25 }, { color: last ? accent : ink }],
+    { duration: 520, delay: beat + i * step, easing: EASE.land, fill: 'both' });
+});
+</script>
+</body>
+</html>

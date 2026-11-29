@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1115">
+  <title>PDF Study Notes to Video</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <p class="eyebrow">VAWE · PDF TO VIDEO</p>
+      <h1>Bring your study notes to life.</h1>
+      <p class="intro">Get a three-minute narrated lesson grounded in your PDF, with source quotes on screen.</p>
+    </header>
+
+    <section class="workspace" aria-label="PDF video generator">
+      <p class="error-message" id="error-message" role="alert" hidden></p>
+
+      <section id="selection-state" aria-label="Select a PDF">
+        <input id="pdf-file" type="file" accept="application/pdf" hidden>
+        <button class="drop-zone" id="drop-zone" type="button" aria-describedby="drop-help">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <span class="drop-copy">Drag and drop your PDF study notes here, or click to browse.</span>
+          <span class="drop-help" id="drop-help">PDF files only · maximum 20 MB</span>
+        </button>
+
+        <div class="selected-file" id="selected-file" hidden>
+          <div class="file-icon" aria-hidden="true">PDF</div>
+          <div class="file-info">
+            <span class="file-name" id="file-name"></span>
+            <span class="file-size" id="file-size"></span>
+          </div>
+          <button class="remove-file" id="remove-file" type="button" aria-label="Remove selected PDF">×</button>
+        </div>
+
+        <button class="primary-button generate-button" id="generate-button" type="button" hidden>
+          Generate Video
+        </button>
+      </section>
+
+      <section id="processing-state" aria-labelledby="processing-heading" aria-busy="true" hidden>
+        <h2 id="processing-heading">Creating your video</h2>
+        <p class="processing-copy">This can take a few minutes. You can keep this page open.</p>
+        <ol class="progress-list" id="progress-list">
+          <li data-step="1" class="active">
+            <span class="step-icon" aria-hidden="true">🧠</span>
+            <span>Extracting text and writing script...</span>
+          </li>
+          <li data-step="2">
+            <span class="step-icon" aria-hidden="true">🎙️</span>
+            <span>Generating voiceover...</span>
+          </li>
+          <li data-step="3">
+            <span class="step-icon" aria-hidden="true">🎬</span>
+            <span>Rendering animated video...</span>
+          </li>
+        </ol>
+      </section>
+
+      <section id="result-state" aria-labelledby="result-heading" hidden>
+        <h2 id="result-heading">Your video is ready</h2>
+        <video id="video-player" controls autoplay></video>
+        <div class="result-actions">
+          <a class="primary-button download-button" id="download-link" href="#" download="explainer.mp4">
+            Download MP4
+          </a>
+          <button class="secondary-button" id="create-another" type="button">Create Another</button>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/config.js"></script>
+  <script src="/app.js" defer></script>
+</body>
+</html>

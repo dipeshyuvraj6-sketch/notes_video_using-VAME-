@@ -1,0 +1,94 @@
+/* tokens.css: font registration and the frame geometry fallback. No look values: the page owns
+   colours and font choices. */
+
+/* ---------- frame geometry: FALLBACK ONLY ----------
+   The renderer sets --vw and --vh from the page's data-aspect before the page scripts run. They live
+   here only so a page opened outside the renderer is not zero-sized. Do NOT add a per-orientation
+   table: the canvas is a function of the aspect, and CSS cannot see the aspect. */
+:root {
+  --vw: 1080px;
+  --vh: 1920px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: var(--vw); height: var(--vh); overflow: hidden;
+  background: var(--bg); color: var(--text);
+  /* Hanken Grotesk is the graceful fallback: if a theme's primary face is a LOCAL-only licensed font
+     (gitignored, e.g. Sohne) a fresh clone renders the free grotesque, not raw sans-serif. */
+  font-family: var(--font-sans), 'Hanken Grotesk', sans-serif;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+}
+
+/* ---------- font REGISTRATION (capability, not choice: the theme picks which are used) ---------- */
+/* Inter = Linear's EXACT self-hosted variable font (static.linear.app/fonts/InterVariable.woff2, full
+   100–900 axis) so a 540 headline is Linear's real medium, byte-for-byte their type. "Inter Variable"/
+   "Inter Display" are the names captured Linear components request; all map to the same real file. */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/InterVariable.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/InterVariable.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Display'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/InterVariable.woff2') format('woff2'); }
+/* captured code UIs request "Berkeley Mono" (Linear's code font), alias to installed Geist Mono so a
+   diff/terminal capture renders in a real monospace, not the browser default. */
+@font-face { font-family: 'Berkeley Mono'; font-weight: 400 700; font-display: block; src: url('/assets/fonts/GeistMono.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 500; font-display: block; src: url('/assets/fonts/space-500.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 700; font-display: block; src: url('/assets/fonts/space-700.woff2') format('woff2'); }
+/* Anybody: the vawe landing page's actual sans. Variable TTF from google/fonts.
+   AXES: `wght` ONLY. Upstream Anybody ships wdth+wght and this line used to claim both, but the
+   SUBSET WE VENDOR HAS NO wdth: fontkit reports one axis on our woff2, and on all 19 other
+   variable faces we ship. A width ramp is therefore a no-op here, silently: CSS accepts
+   `font-variation-settings: 'wdth' 75`, the face has nothing to vary, and the frame renders
+   unchanged with nothing said. Re-subset before writing anything that reaches for wdth. */
+@font-face { font-family: 'Anybody'; font-weight: 100 900; font-stretch: 75% 125%; font-display: block; src: url('/assets/fonts/Anybody.woff2') format('woff2'); }
+/* Manrope + Fraunces: tpot.cc's real pair (next/font). Manrope 600 carries the headline at -2px
+   tracking; Fraunces is the site's serif accent (the event-date numerals). Variable, OFL. */
+@font-face { font-family: 'Manrope'; font-weight: 200 800; font-display: block; src: url('/assets/fonts/Manrope.woff2') format('woff2'); }
+@font-face { font-family: 'Fraunces'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/Fraunces.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: normal; font-display: block; src: url('/assets/fonts/InstrumentSerif-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-weight: 400; font-style: italic; font-display: block; src: url('/assets/fonts/InstrumentSerif-Italic.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400; font-display: block; src: url('/assets/fonts/GeistMono.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 600; font-display: block; src: url('/assets/fonts/GeistMono.woff2') format('woff2'); }
+@font-face { font-family: 'Geist'; font-weight: 400 800; font-display: block; src: url('/assets/fonts/Geist.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 400; font-display: block; src: url('/assets/fonts/IBMPlexMono-400.woff2') format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-weight: 500; font-display: block; src: url('/assets/fonts/IBMPlexMono-500.woff2') format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400 800; font-display: block; src: url('/assets/fonts/PlusJakartaSans.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400 700; font-display: block; src: url('/assets/fonts/JetBrainsMono.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat'; font-weight: 400 700; font-display: block; src: url('/assets/fonts/Caveat.woff2') format('woff2'); }
+
+/* Hanken Grotesk (free, open): a distinctive neo-grotesque; stand-in for brands on licensed faces
+   (e.g. Stripe's Söhne, which we can't redistribute). Variable weight axis. */
+@font-face { font-family: 'Hanken Grotesk'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/HankenGrotesk.woff2') format('woff2'); }
+/* Bricolage Grotesque (free, open). Tokenjam.dev's real DISPLAY face: a characterful variable
+   grotesque (opsz+wght). Vendored for the tokenjam theme's headlines. */
+@font-face { font-family: 'Bricolage Grotesque'; font-weight: 200 800; font-display: block; src: url('/assets/fonts/BricolageGrotesque.woff2') format('woff2'); }
+/* Sohne (Stripe's licensed Klim face): the file lives in assets/fonts/local/ which is GITIGNORED.
+   Never commit it. The second src is the fallback: 'Sohne' resolves to the vendored Hanken Grotesk
+   wherever the licensed file is absent, and the first src wins wherever it exists. */
+@font-face { font-family: 'Sohne'; font-weight: 100 900; font-display: block;
+  src: url('/assets/fonts/local/Sohne.woff2') format('woff2'),
+       url('/assets/fonts/HankenGrotesk.woff2') format('woff2'); }
+/* Archivo (OFL, Google Fonts): argushq.cc's real display face (headline weight 300, tight tracking). */
+@font-face { font-family: 'Archivo'; font-weight: 300 700; font-display: block; src: url('/assets/fonts/Archivo.woff2') format('woff2'); }
+/* Unbounded (OFL, Google Fonts via @fontsource-variable/unbounded, latin): vawe.dev's title face. */
+@font-face { font-family: 'Unbounded'; font-weight: 200 900; font-display: block; src: url('/assets/fonts/Unbounded.woff2') format('woff2'); }
+/* Tiempos Headline + Modern Era (Klim / Colophon, licensed): Hinge's own faces, captured from
+   hinge.co for a LOCAL capability test only. Manual like Sohne above, not Fontsource-locked, so
+   fonts.lock.json does not know about either family. Not fetched by `make fonts`; not for public
+   render output. */
+@font-face { font-family: 'Tiempos Headline'; font-weight: 400; font-display: block; src: url('/assets/fonts/TiemposHeadline-Regular.woff') format('woff'); }
+@font-face { font-family: 'Tiempos Headline'; font-weight: 600; font-display: block; src: url('/assets/fonts/TiemposHeadline-Semibold.woff') format('woff'); }
+@font-face { font-family: 'Modern Era'; font-weight: 400; font-display: block; src: url('/assets/fonts/ModernEra-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Modern Era'; font-weight: 500; font-display: block; src: url('/assets/fonts/ModernEra-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Modern Era'; font-weight: 700; font-display: block; src: url('/assets/fonts/ModernEra-Bold.woff2') format('woff2'); }
+
+/* ---- invented faces (generated by harness/author/invent-look.mjs) ---- */
+/* assets/fonts/ is gitignored; themes/_invented-fonts.json lets `make fonts` re-fetch these. */
+@font-face { font-family: 'Big Shoulders'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/BigShoulders.woff2') format('woff2'); }
+@font-face { font-family: 'Fira Sans Extra Condensed'; font-weight: 400; font-display: block; src: url('/assets/fonts/FiraSansExtraCondensed.woff2') format('woff2'); }
+@font-face { font-family: 'Courier Prime'; font-weight: 400; font-display: block; src: url('/assets/fonts/CourierPrime.woff2') format('woff2'); }
+@font-face { font-family: 'Big Shoulders Stencil'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/BigShouldersStencil.woff2') format('woff2'); }
+@font-face { font-family: 'Finlandica Text'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/FinlandicaText.woff2') format('woff2'); }
+@font-face { font-family: 'Datatype'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/Datatype.woff2') format('woff2'); }
+@font-face { font-family: 'Stack Sans Headline'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/StackSansHeadline.woff2') format('woff2'); }
+@font-face { font-family: 'Assistant'; font-weight: 100 900; font-display: block; src: url('/assets/fonts/Assistant.woff2') format('woff2'); }
+@font-face { font-family: 'Iosevka Charon'; font-weight: 400; font-display: block; src: url('/assets/fonts/IosevkaCharon.woff2') format('woff2'); }

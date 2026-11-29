@@ -1,0 +1,28 @@
+<!doctype html>
+<html data-aspect="16:9" data-look="paper">
+<head>
+<meta charset="utf-8">
+<meta name="duration" content="1">
+<meta name="blank" content="0-0.06, 0.94-1">
+<title>move: exits faster than entrances</title>
+<link rel="stylesheet" href="/prompts/moves/demo/demo.css">
+<style>
+  h1 { margin: 0; font-size: calc(var(--u) * 12); text-align: center;
+       /* in: 0.55 s, arrives fast and lands soft. out: 0.22 s, accelerates, travels less. The exit is under half the entrance. */
+       animation-name: land, leave; animation-duration: 0.55s, 0.22s; animation-delay: 0.05s, 0.72s;
+       animation-timing-function: var(--settle), var(--accelerate); animation-fill-mode: both, both; }
+  @keyframes land { from { translate: 0 12vh; opacity: 0; } to { translate: 0 0; opacity: 1; } }
+  /* no `from` on the exit: a from keyframe would fill backwards over the entrance and hide it */
+  @keyframes leave { to { translate: 0 -5vh; opacity: 0; } }
+</style>
+</head>
+<body>
+<h1 class="title">Pick a look, <span class="accent">then ship</span></h1>
+<script type="module">
+import { EASE } from '/core/motion/presets.js';
+const root = document.documentElement.style;
+root.setProperty('--settle', EASE.land);
+root.setProperty('--accelerate', EASE.launch);
+</script>
+</body>
+</html>

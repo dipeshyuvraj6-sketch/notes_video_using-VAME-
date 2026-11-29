@@ -1,0 +1,16 @@
+node_modules/
+.venv/
+.venv-kokoro/
+.env
+backend/uploads/
+backend/videos/
+backend/__pycache__/
+backend/vawe/out/
+backend/vawe/films/env-test/
+backend/vawe/films/final-video/
+backend/vawe/films/loops/
+backend/vawe/films/pointer-explainer/
+backend/vawe/films/vawe-smoke-test/
+backend/vawe/zz-doc-refs-24420.md
+audio_created/
+vawe/

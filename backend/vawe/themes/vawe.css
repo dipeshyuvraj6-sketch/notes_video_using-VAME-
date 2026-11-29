@@ -1,0 +1,38 @@
+/* The vawe brand as CSS custom properties, taken from the real site (site/app/globals.css and layout.tsx in vawe-hq/vawe-site).
+   Pure black ground, white ink, one blue accent used rarely (black ink on it). Import it in a page and use var(--vawe-*).
+   Geist and IBM Plex Mono are declared in core/tokens.css; the brief's Design system section lists the files. */
+:root {
+  --vawe-bg: #000000;
+  --vawe-surface: #0a0a0a;
+  --vawe-surface2: #111111;
+  --vawe-raised: #171717;
+  --vawe-line: #242424;
+  --vawe-line-strong: #3a3a3a;
+  --vawe-ink: #ffffff;
+  --vawe-ink2: #ededed;
+  --vawe-muted: #a1a1a1;
+  --vawe-accent: #3291ff;
+  --vawe-accent-hover: #6cb0ff;
+  --vawe-accent-ink: #000000;
+  --vawe-accent-soft: rgba(50, 145, 255, 0.16);
+
+  --vawe-lane-text: #a67dff;
+  --vawe-lane-sound: #0eaf80;
+  --vawe-lane-cap: #3ea3ff;
+  --vawe-lane-media: #52525a;
+  --vawe-lane-shape: #e0714f;
+  --vawe-lane-comp: #cf5b98;
+  --vawe-lane-camera: #4fb3d9;
+  --vawe-lane-fx: #d9c34f;
+
+  --vawe-font-sans: "Geist", system-ui, sans-serif;
+  --vawe-font-title: "Geist", system-ui, sans-serif;
+  --vawe-font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --vawe-head-weight: 600;
+  --vawe-track-display: -0.045em;
+  --vawe-track-head: -0.03em;
+  --vawe-frame-radius: 28px;
+
+  --vawe-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --vawe-exit-ratio: 0.4;
+}

@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en" data-aspect="16:9">
+<head>
+  <meta charset="utf-8">
+  <meta name="duration" content="12">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C Programming: For Loops</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0f1115;
+      color: #eef2f8;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 44px 7vw;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(35, 54, 82, 0.32), transparent 56%),
+        #0f1115;
+    }
+
+    .lesson {
+      width: min(100%, 980px);
+      margin: auto;
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+      color: #9aa8bb;
+      font-size: 15px;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .language-mark {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      border: 1px solid #334056;
+      border-radius: 9px;
+      background: #171d28;
+      color: #75b8ff;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0 0 25px;
+      color: #f3f6fb;
+      font-size: clamp(32px, 4vw, 48px);
+      font-weight: 750;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+    }
+
+    h1 span { color: #76baff; }
+
+    .ide-window {
+      overflow: hidden;
+      border: 1px solid #303948;
+      border-radius: 16px;
+      background: #151922;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.38);
+      opacity: 0;
+      transform: translateY(14px);
+      animation: ide-enter 3s cubic-bezier(0.2, 0.75, 0.25, 1) both;
+    }
+
+    .ide-titlebar {
+      display: flex;
+      height: 48px;
+      align-items: center;
+      gap: 8px;
+      padding: 0 18px;
+      border-bottom: 1px solid #29303c;
+      background: #1b202a;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #485366;
+    }
+
+    .dot:first-child { background: #f47770; }
+    .dot:nth-child(2) { background: #edbd59; }
+    .dot:nth-child(3) { background: #55c58a; }
+
+    .filename {
+      margin-left: 12px;
+      color: #9ba6b7;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    .editor {
+      display: grid;
+      gap: 12px;
+      padding: 27px 28px 30px;
+      color: #e2e8f0;
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: clamp(16px, 2vw, 21px);
+      line-height: 1.55;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: baseline;
+      gap: 24px;
+      min-height: 31px;
+      white-space: pre;
+    }
+
+    .line-number {
+      width: 22px;
+      flex: 0 0 22px;
+      color: #647084;
+      font-size: 14px;
+      text-align: right;
+      user-select: none;
+    }
+
+    .indent { padding-left: 46px; }
+    .punctuation { color: #d7a8ff; }
+    .function { color: #83d6c5; }
+    .string { color: #e8c879; }
+
+    .keyword {
+      display: inline-block;
+      margin: 0 -4px;
+      padding: 0 4px;
+      border-radius: 5px;
+      color: #e2e8f0;
+      animation: keyword-highlight 3s ease-in-out 3s both;
+    }
+
+    .diagram {
+      width: min(100%, 760px);
+      height: auto;
+      display: block;
+      margin: 5px auto 0;
+      overflow: visible;
+      opacity: 0;
+      animation: diagram-enter 0.55s ease-out 6s both;
+    }
+
+    .flow-line {
+      fill: none;
+      stroke: #4da8ff;
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      stroke-linecap: round;
+      stroke-width: 3;
+      animation: draw-flow 0.85s ease-out 6.1s forwards;
+    }
+
+    .diagram-label {
+      fill: #92a2b9;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .variable-box {
+      fill: #171e29;
+      stroke: #3c526f;
+      stroke-width: 1.5;
+    }
+
+    .variable-label {
+      fill: #93a2b7;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+
+    .variable-prefix {
+      fill: #d8e2ef;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 23px;
+      font-weight: 700;
+    }
+
+    .value {
+      fill: #77bdff;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 27px;
+      font-weight: 750;
+      opacity: 0;
+    }
+
+    .value-zero { animation: show-zero 3s steps(1, end) 6s both; }
+    .value-one { animation: show-one 3s steps(1, end) 6s both; }
+    .value-two { animation: show-two 3s steps(1, end) 6s both; }
+
+    .outro {
+      margin: 3px 0 0;
+      color: #aab8ca;
+      font-size: clamp(15px, 1.8vw, 19px);
+      font-weight: 550;
+      text-align: center;
+      opacity: 0;
+      animation: outro-enter 0.5s ease-out 9s both;
+    }
+
+    audio { display: none; }
+
+    @keyframes ide-enter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes keyword-highlight {
+      0% { background: transparent; color: #e2e8f0; box-shadow: 0 0 0 transparent; }
+      58%, 100% {
+        background: rgba(42, 119, 204, 0.24);
+        color: #8bc7ff;
+        box-shadow: 0 0 19px rgba(55, 145, 245, 0.52);
+      }
+    }
+
+    @keyframes diagram-enter {
+      to { opacity: 1; }
+    }
+
+    @keyframes draw-flow {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes show-zero {
+      0%, 33.32% { opacity: 1; }
+      33.34%, 100% { opacity: 0; }
+    }
+
+    @keyframes show-one {
+      0%, 33.32% { opacity: 0; }
+      33.34%, 66.65% { opacity: 1; }
+      66.67%, 100% { opacity: 0; }
+    }
+
+    @keyframes show-two {
+      0%, 66.65% { opacity: 0; }
+      66.67%, 100% { opacity: 1; }
+    }
+
+    @keyframes outro-enter {
+      to { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="lesson">
+    <div class="topline">
+      <span class="language-mark" aria-hidden="true">C</span>
+      <span>C Programming: For Loops</span>
+    </div>
+    <h1>Repeat code with a <span>for loop</span></h1>
+
+    <section class="ide-window" aria-label="C code example">
+      <div class="ide-titlebar" aria-hidden="true">
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="dot"></span>
+        <span class="filename">main.c</span>
+      </div>
+      <div class="editor">
+        <div class="code-line"><span class="line-number">1</span><code><span class="keyword">for</span> (int i = 0; i &lt; 3; i++) <span class="punctuation">{</span></code></div>
+        <div class="code-line indent"><span class="line-number">2</span><code><span class="function">printf</span>(<span class="string">"Hello\n"</span>);</code></div>
+        <div class="code-line"><span class="line-number">3</span><code><span class="punctuation">}</span></code></div>
+      </div>
+    </section>
+
+    <svg class="diagram" viewBox="0 0 760 170" role="img" aria-labelledby="diagram-title diagram-desc">
+      <title id="diagram-title">For loop iteration</title>
+      <desc id="diagram-desc">The loop checks the condition, updates i from zero to one to two, and returns to the code.</desc>
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="#4da8ff"></path>
+        </marker>
+      </defs>
+      <text class="diagram-label" x="170" y="22" text-anchor="middle">condition true</text>
+      <text class="diagram-label" x="590" y="22" text-anchor="middle">increment</text>
+      <path class="flow-line" d="M170 31 C170 54 265 48 294 75" marker-end="url(#arrow)"></path>
+      <path class="flow-line" d="M466 75 C495 48 590 54 590 31" marker-end="url(#arrow)"></path>
+      <rect class="variable-box" x="294" y="70" width="172" height="76" rx="14"></rect>
+      <text class="variable-label" x="380" y="94" text-anchor="middle">VARIABLE</text>
+      <text class="variable-prefix" x="360" y="127" text-anchor="end">i =</text>
+      <text class="value value-zero" x="375" y="127">0</text>
+      <text class="value value-one" x="375" y="127">1</text>
+      <text class="value value-two" x="375" y="127">2</text>
+    </svg>
+
+    <p class="outro">Initialize <span aria-hidden="true">&rarr;</span> check <span aria-hidden="true">&rarr;</span> increment</p>
+  </main>
+  <audio src="narration.mp3" data-at="0" data-gain="0" data-role="vo"></audio>
+</body>
+</html>
